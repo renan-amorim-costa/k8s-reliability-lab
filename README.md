@@ -34,9 +34,14 @@ Everything runs locally. No cloud account, no cost.
 | Docker Desktop | 29.7.2 |
 
 ```bash
-kind create cluster --name lab
+kind create cluster --config cluster/kind-cluster.yaml
 kubectl apply -f apps/
 ```
+
+The cluster definition is versioned in `cluster/kind-cluster.yaml`: one control
+plane and two workers. Three nodes rather than one, because with a single node
+the scheduler has no decision to make - and because kind removes the control
+plane taint on single-node clusters, which hides how a real cluster behaves.
 
 The cluster node is itself a Docker container - `docker ps` shows it as
 `lab-control-plane`, running the `kindest/node` image. That is what kind means:
@@ -45,6 +50,7 @@ Kubernetes IN Docker.
 ## What is here today
 
 ```
+cluster/      kind cluster definition
 apps/         Kubernetes manifests
 scenarios/    one file per failure scenario - the source of truth
 gitops/       Argo CD applications (empty until the GitOps stage)
@@ -61,9 +67,9 @@ matching the selector.
 
 | ID | Scenario | What broke | Who recovered it | Recovery |
 |---|---|---|---|---|
-| 001 | Pod deleted by hand | one of three replicas | replicaset-controller + scheduler + kubelet | not measured yet |
+| 001 | Pod deleted by hand | one of three replicas | replicaset-controller + scheduler + kubelet | under 1s warm, 6-8s cold |
 
-1 scenario documented, 0 with measured recovery.
+1 scenario documented, 1 with measured recovery.
 
 <!-- END:scenarios -->
 
@@ -93,6 +99,29 @@ probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
 
+**A command that exits zero can still lie.** The first attempt at measuring
+recovery wrapped `kubectl rollout status` in a timer and reported 0.548
+seconds. The command succeeded and the number looked plausible, but
+`rollout status` had asked the Deployment whether it was complete *before the
+controller noticed the pod was gone* - so the timer measured the question, not
+the recovery. The oracle cannot be the command; it has to be the artifact. The
+pod's own `creationTimestamp` and Ready condition give a number that is
+auditable.
+
+**`Ready` without a readiness probe means "the process started".** The
+replacement pod reported Ready in the same second it was created. Not because
+Kubernetes is fast, but because nothing was defined to ask the application
+whether it actually answers. A container can be `1/1 Running` and serve
+nothing. Every recovery number measured before the health contract exists is
+optimistic, and is labelled as such.
+
+**Taints are why the control plane stayed empty.** On the three-node cluster
+all three pods landed on the two workers, two on one and one on the other. The
+control plane carries `node-role.kubernetes.io/control-plane` as a taint - a
+"do not disturb" sign - and only pods with a matching toleration may live
+there. kind removes that sign on single-node clusters, which is why the
+one-node version of this lab scheduled everything onto the control plane.
+
 **`kubectl describe pod` beats `kubectl get events`.** Reading all cluster
 events means reading sixty unordered lines where four of them matter. The
 `Events:` section at the bottom of `describe` shows only that pod's story, in
@@ -110,7 +139,7 @@ before it ever becomes an incident.
 
 ## Roadmap
 
-- [ ] three-node cluster, to watch the scheduler actually choose
+- [x] three-node cluster, to watch the scheduler actually choose
 - [ ] Service, internal DNS and Ingress
 - [ ] ConfigMap and Secret
 - [ ] probes and resource requests - the health contract
