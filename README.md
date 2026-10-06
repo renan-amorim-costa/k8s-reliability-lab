@@ -61,6 +61,9 @@ tools/        documentation generator
 `apps/web-deployment.yaml` - three replicas of nginx, image tag pinned, labels
 matching the selector.
 
+`apps/web-service.yaml` - a stable name and address in front of those three
+pods, selected by label, never by IP.
+
 ## Failure scenarios
 
 <!-- BEGIN:scenarios -->
@@ -68,8 +71,9 @@ matching the selector.
 | ID | Scenario | What broke | Who recovered it | Recovery |
 |---|---|---|---|---|
 | 001 | Pod deleted by hand | one of three replicas | replicaset-controller + scheduler + kubelet | under 1s warm, 6-8s cold |
+| 002 | Does the Service notice a pod that died? | one third of the traffic | endpoints controller | 1s warm |
 
-1 scenario documented, 1 with measured recovery.
+2 scenarios documented, 2 with measured recovery.
 
 <!-- END:scenarios -->
 
@@ -98,6 +102,35 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**A Service watches, it does not remember.** Deleting one of three pods
+dropped its address from the endpoint list immediately, and a few seconds later
+the list was back at three - with a *different* third address. Being back at
+three is not the same as being the same list: a Service that had memorised its
+backends would keep sending one request in three to a dead address, a silent
+33% error rate with nobody having touched anything. Nothing in the Service
+manifest mentions an IP; a controller keeps the list in sync with whatever
+wears the label. (`v1 Endpoints` is deprecated in favour of `EndpointSlice`,
+which scales to services with thousands of backends.)
+
+**Service names carry their namespace.** `nslookup web` from inside the cluster
+resolves to `web.default.svc.cluster.local` - service, namespace, type, cluster
+domain. The resolver tries a list of suffixes in order, which is why `web`
+alone works from the same namespace and why a name from another namespace
+simply does not exist until it is written in full.
+
+**Attaching to a short-lived pod loses its output.** `kubectl run --rm -i`
+printed nothing for a container that ran six curls and exited: the process
+finished before kubectl managed to attach. The output existed and was gone.
+Dropping `--rm -i`, letting the pod run to completion and then reading
+`kubectl logs` makes it deterministic - the same rule as below, applied to
+output instead of to timing.
+
+**`lastTransitionTime` is the last transition, not the first.** Two pods in
+this lab show `CREATED` and `READY_AT` thirteen hours apart, because their
+containers restarted when Docker came back up in the morning. Measuring
+`created → ready` is only valid for a pod whose Ready condition has never
+flipped before.
 
 **A command that exits zero can still lie.** The first attempt at measuring
 recovery wrapped `kubectl rollout status` in a timer and reported 0.548
@@ -140,7 +173,8 @@ before it ever becomes an incident.
 ## Roadmap
 
 - [x] three-node cluster, to watch the scheduler actually choose
-- [ ] Service, internal DNS and Ingress
+- [x] Service and internal DNS
+- [ ] Ingress
 - [ ] ConfigMap and Secret
 - [ ] probes and resource requests - the health contract
 - [ ] rolling update and rollback
