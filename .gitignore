@@ -1,0 +1,13 @@
+# Local kube context and secrets
+kubeconfig
+*.kubeconfig
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local scratch
+tmp/
+*.log
