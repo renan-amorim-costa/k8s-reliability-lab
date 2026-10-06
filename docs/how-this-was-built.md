@@ -1,0 +1,162 @@
+# How this lab was built
+
+Reading a repository at its final state hides the reasoning. This document
+records the order things were built in, the question each stage answers, and
+the traps found on the way - including the measurements that turned out to be
+wrong.
+
+## The cast, in plain language
+
+The control plane is easiest to reason about as an office where no two people
+speak to each other directly.
+
+| Kubernetes | In the office |
+|---|---|
+| **Pod** | the person doing the work. Their desk number is the pod IP |
+| **Label** | the uniform. Nobody here is recognised by name, only by uniform |
+| **Node** | the building. On kind, each building is itself a Docker container |
+| **Deployment** | the contract: *three people in blue uniform, at all times* |
+| **ReplicaSet** | one generation of that contract. Change the uniform, and a new generation is issued |
+| **etcd** | the register where the contract is written down |
+| **kube-apiserver** | the front desk. Every request goes through it; nobody talks directly |
+| **kube-controller-manager** | the clerk who only counts: *it says three, are there three?* |
+| **kube-scheduler** | the agent who answers one question: *which building gets this desk?* |
+| **kubelet** | the caretaker in each building, who seats the person and turns the machine on |
+| **Taint / toleration** | a *do not disturb* sign on a building, and the pass that ignores it |
+| **Service** | the company's single phone extension |
+| **Endpoints** | the switchboard's list of which desks currently answer that extension |
+| **Cluster DNS** | the phone book, where the full name is `extension.department.type.company` |
+
+One sentence worth keeping: **the clerk counts, the agent assigns addresses,
+the caretaker starts the machine.**
+
+## Stage 1 - a workload that repairs itself
+
+**Question.** What happens when one replica disappears and nobody is watching?
+
+**Built.** A three-node `kind` cluster and a Deployment declaring three
+replicas.
+
+**What it proves.** Deleting a pod by hand brings back a *different* pod, not
+the one that was deleted. The chain is visible in the cluster's own events,
+with the actor named in each line: the controller-manager notices two against a
+desired three and creates a Pod object with no node assigned; the scheduler
+assigns a node; the kubelet starts the container. Nothing instructed a
+replacement - the desired state was never withdrawn.
+
+This is the difference between a workload and a process. A process that dies
+stays dead.
+
+**Worth noting.** On `kind`, a node is a Docker container. Stopping Docker
+stops the cluster; starting it brings the cluster back with the Deployment
+intact, because the intent lives in `etcd`, on disk, inside the control plane
+node.
+
+## Stage 2 - intent in a file instead of in shell history
+
+**Question.** Can the same request be issued repeatedly without breaking?
+
+**Built.** `apps/web-deployment.yaml`.
+
+**What it proves.** The imperative form fails on the second run:
+`kubectl create deployment` returns `already exists`. The declarative form
+converges: the same manifest applied six times in a row reported `created`
+once and `unchanged` five times.
+
+That property is not a convenience. It is the precondition for a pipeline
+running the same step on every commit, and later for a GitOps controller
+applying the same manifests in a loop forever.
+
+**Decisions made here.** The image tag is pinned rather than `latest`, so the
+pod template - and therefore the ReplicaSet hash derived from it - changes only
+when this repository changes, never when an upstream image moves. Switching to
+the alpine variant also cut the pulled image from 63 MB to 26 MB, which the
+kubelet reports in the pull event.
+
+## Stage 3 - more than one place to put things
+
+**Question.** Where does a pod go when there is an actual choice?
+
+**Built.** `cluster/kind-cluster.yaml` - one control plane and two workers,
+with the cluster definition versioned rather than living in a remembered
+command.
+
+**What it proves.** With two eligible nodes and three pods, scheduling spread
+them two and one. None landed on the control plane: it carries
+`node-role.kubernetes.io/control-plane` as a taint, and only pods with a
+matching toleration may live there. This is also why a single-node `kind`
+cluster is misleading - kind removes that taint when there is nowhere else to
+run, which hides how a real cluster behaves.
+
+**The trap found here.** The first attempt at measuring recovery wrapped
+`kubectl rollout status` in a timer and reported **0.548 seconds**. The command
+succeeded and the number looked plausible, but it had asked the Deployment
+whether it was complete *before the controller noticed the pod was gone*, been
+told "three of three available", and returned. The timer measured the question,
+not the recovery.
+
+The fix was to stop trusting the command and read the artifact: the pod's own
+`creationTimestamp` against the `lastTransitionTime` of its Ready condition.
+Cold start, with an image pull, measured 6 to 8 seconds; warm start, with the
+image cached on the node, under one second.
+
+## Stage 4 - a stable address in front of moving parts
+
+**Observation that motivated it.** After a host restart, the three pods came
+back with entirely different addresses - from `10.244.0.5-7` to `10.244.1.2`,
+`10.244.2.2` and `10.244.2.3`. Nothing in the repository had changed. Pod
+addresses are not identifiers.
+
+**Built.** `apps/web-service.yaml`.
+
+**What it proves.** The Service manifest contains no address at all, only
+`selector: app: web`. A controller keeps the endpoint list in sync with
+whatever currently wears that label. Deleting one of three pods dropped its
+address from the list in the same instant, and seconds later the list was back
+to three - with a *different* third address, belonging to the replacement pod.
+
+Being back at three is not the same as being the same list. A Service that had
+memorised its backends would keep routing one request in three to an address
+that no longer answers: a silent one-third error rate with nobody having
+touched the system.
+
+Resolution works by name, and the name carries its namespace:
+`web.default.svc.cluster.local` - service, namespace, type, cluster domain. A
+short name resolves because the resolver walks a list of suffixes; a name in
+another namespace does not resolve at all until it is written in full.
+
+**The trap found here.** A throwaway pod run with `kubectl run --rm -i` printed
+nothing: the container ran six requests and exited before kubectl finished
+attaching. The output existed and was lost. Letting the pod run to completion
+and reading `kubectl logs` afterwards is deterministic.
+
+## The traps are one trap
+
+Three measurements went wrong in three different ways, and all three have the
+same shape: **the tool answered, but not the question being asked.**
+
+| What was trusted | What it actually reported |
+|---|---|
+| `kubectl rollout status` exiting zero | the Deployment's status *before* the failure was noticed |
+| live output from an attached pod | nothing, because the process outlived the attach by less than a second |
+| `lastTransitionTime` | the *last* time Ready changed - thirteen hours late for a pod that had restarted |
+
+The rule this lab follows from here on: **the oracle is the artifact, never the
+command.** A number is recorded only with the method that produced it and the
+conditions it holds under.
+
+## What is deliberately still open
+
+- **No readiness probe.** A container is marked Ready as soon as its process
+  starts, so every recovery number here measures *started*, not *serving*. All
+  of them are optimistic by construction, and are labelled as such in
+  `scenarios/`.
+- No Ingress, so nothing is reachable from outside the cluster yet.
+- No ConfigMap or Secret, so configuration still lives in the manifest.
+- No GitOps controller, so drift is undone by hand rather than by
+  reconciliation.
+- Documentation is still written by hand; generating the scenario tables and
+  failing CI when they drift is the next piece of work.
+
+Each of these is a stage with a question of its own, and each will be recorded
+here the same way.

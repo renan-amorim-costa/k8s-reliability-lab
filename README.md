@@ -7,6 +7,11 @@ The question this repository answers is not *"can you deploy on Kubernetes"*.
 It is **"do you know when it is broken, how it recovers on its own, and what to
 do when it does not"**.
 
+If you would rather read the reasoning than the result,
+[docs/how-this-was-built.md](docs/how-this-was-built.md) records the order
+things were built in, the question each stage answers, and the measurements
+that turned out to be wrong.
+
 ## Why this exists
 
 Most Kubernetes labs show an application going up. That is the easy half. The
@@ -54,7 +59,7 @@ cluster/      kind cluster definition
 apps/         Kubernetes manifests
 scenarios/    one file per failure scenario - the source of truth
 gitops/       Argo CD applications (empty until the GitOps stage)
-docs/         runbook and architecture (empty until there is something to say)
+docs/         how this was built, runbook, architecture
 tools/        documentation generator
 ```
 
