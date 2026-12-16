@@ -31,6 +31,46 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"            # gate: a HIGH or CRITICAL misconfiguration fails the PR
 
+  code:
+    name: code and dependencies (semgrep, trivy fs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # SAST. The image is pinned by digest (scenario 009); the rules are not:
+      # p/default comes from the Semgrep registry at run time, so a new rule can
+      # fail a commit that passed yesterday. Read the finding before blaming the
+      # commit.
+      - name: SAST (semgrep) - a finding fails, and so does a file it could not read
+        run: |
+          set +e
+          docker run --rm -v "$PWD:/src" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+            semgrep scan --config p/default --metrics off --error --json-output=semgrep.json
+          rc=$?
+          set -e
+          # a file semgrep could only partly parse is a blind spot, not a pass:
+          # it reports what it read, and says nothing about the rest
+          unread=$(jq '.errors | length' semgrep.json)
+          jq -r '.errors[] | "::warning file=\(.path // "-")::semgrep could not fully parse this file (\(.type | if type == "array" then .[0] else . end))"' semgrep.json
+          if [ "$unread" -gt 0 ]; then
+            echo "::error::semgrep could not fully read $unread file(s)"
+            exit 1
+          fi
+          exit $rc
+
+      # SCA: known CVEs in the dependencies the repository declares (lock files)
+      - name: dependencies (trivy fs)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
   image:
     name: build, scan, SBOM and publish the image
     runs-on: ubuntu-latest
