@@ -81,15 +81,18 @@ pods, selected by label, never by IP.
 self-heal: whatever is in `apps/` on `main` is what runs. Scenarios 004 and 005
 measure both directions.
 
-`.github/workflows/smoke.yml` - on every pull request, builds the image, creates
-a throwaway three-node kind cluster in CI, deploys `apps/`, waits for the
-rollout and calls the Service from inside the cluster. Scenario 008.
+`.github/workflows/smoke.yml` - on every pull request, checks that the manifest
+pins the digest the registry has, creates a throwaway three-node kind cluster
+in CI, deploys `apps/` (pulling the image by that digest), waits for the
+rollout and calls the Service from inside the cluster. Scenarios 008 and 009.
 
 `.github/workflows/security.yml` - secret scan (gitleaks), manifest scan
-(Trivy config), then the image: build, a guard that the running config does
+(Trivy config), code and dependencies (Semgrep SAST, Trivy filesystem SCA;
+scenario 011), then the image: build, a guard that the running config does
 not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
 (CycloneDX, Syft) and, on `main` only, push to GHCR. Scenario 007 is the story
-of getting that gate to green.
+of getting that gate to green. Every action in both workflows is pinned by
+commit SHA, and all five jobs are required to merge into `main`.
 
 `Jenkinsfile` + `jenkins/` - the same gates as the security workflow, on
 Jenkins: secrets (gitleaks), manifests (Trivy config), pinned digest, build,
@@ -125,8 +128,9 @@ and the scripts that break it on purpose. Scenario 006.
 
 | 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | 60s push to pinned pods |
 | 010 | The same pipeline on Jenkins - the build fails on a network nobody configured | every Jenkins build | explicit DNS for the Docker-in-Docker daemon | red build #1, green build #2 in 51s |
+| 011 | SAST and SCA added - the first finding is the pipeline itself | none in the cluster; 12 actions pulled by a movable tag | actions pinned by commit SHA; SCA runs even when SAST failed | gate red in 23 s, green in 32 s; bad PR blocked |
 
-10 scenarios documented, all 10 measured.
+11 scenarios documented, all 11 measured.
 
 <!-- END:scenarios -->
 
@@ -165,6 +169,14 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**Pin the pipeline, not only the image.** The first run of a SAST gate failed
+on the workflows themselves: twelve actions pulled by tag, the same mistake
+scenario 009 fixed for the image. A tag can be moved to other code after
+review; a commit SHA cannot. The same run taught two more things: a gate that
+stops at the first failed step hid four dependency CVEs behind one code
+finding, and a scanner on a Windows checkout (CRLF) reported a false finding
+that CI (LF) did not. Scenario 011.
 
 **A tag is a name, a digest is the thing.** `1.30.6-patch1` held ten
 different images in one afternoon, because every push to `main` rebuilt and
@@ -285,7 +297,10 @@ before it ever becomes an incident.
 - [ ] zero-downtime strategies with automatic rollback
 - [ ] generated documentation enforced by CI
 - [x] CI that spins a real cluster and refuses a release that never becomes Ready (008)
-- [x] smoke and the three security checks required to merge into `main` (ruleset; admin bypass for the one-person push flow)
+- [x] smoke and the security checks required to merge into `main` (ruleset; admin bypass for the one-person push flow)
+- [x] image pinned by digest, each tag published once (009)
+- [x] the same gates on Jenkins: Jenkinsfile, Groovy shared library, controller as code (010)
+- [x] SAST (Semgrep) and SCA (Trivy filesystem), every action pinned by commit SHA (011)
 - [ ] CI that injects the failure and measures recovery
 
 ## Cost
