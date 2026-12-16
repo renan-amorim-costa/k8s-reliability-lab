@@ -101,7 +101,8 @@ security, the library and the job come from `jenkins/casc.yaml`, so
 `docker compose up` in `jenkins/` gives a configured Jenkins with no clicks.
 Tools run as containers against a `docker:dind` daemon, so the agent only needs
 the docker CLI. Lab shortcuts, stated: builds run on the controller and dind is
-privileged.
+privileged. Measured: the job runs green in 51 s (scenario 010, after a DNS
+fix for the nested containers).
 
 `messaging/` - a work queue with a dead-letter exchange and a delivery limit,
 and the scripts that break it on purpose. Scenario 006.
@@ -123,8 +124,9 @@ and the scripts that break it on purpose. Scenario 006.
 | 008 | The pipeline is green on a broken release - make it catch one | none, caught before the merge | smoke test on a throwaway kind cluster in CI | red in 3 min 9 s |
 
 | 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | 60s push to pinned pods |
+| 010 | The same pipeline on Jenkins - the build fails on a network nobody configured | every Jenkins build | explicit DNS for the Docker-in-Docker daemon | red build #1, green build #2 in 51s |
 
-9 scenarios documented, all 9 measured.
+10 scenarios documented, all 10 measured.
 
 <!-- END:scenarios -->
 

@@ -12,6 +12,11 @@ services:
     image: docker:29.10.2-dind
     container_name: k8s-lab-jenkins-docker
     privileged: true
+    # Containers started by this daemon (docker build RUN steps, trivy, syft)
+    # do not inherit compose's DNS; they fall back to 8.8.8.8, which some
+    # networks block - apk then fails with "DNS: transient error".
+    # 192.168.65.7 is Docker Desktop's resolver; on a Linux host set DIND_DNS.
+    command: ["--dns", "${DIND_DNS:-192.168.65.7}"]
     environment:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
