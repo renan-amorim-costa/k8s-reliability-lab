@@ -41,6 +41,7 @@ Everything runs locally. No cloud account, no cost.
 ```bash
 bash cluster/encryption-config.sh      # key for Secrets at rest, kept out of Git
 kind create cluster --config cluster/kind-cluster.yaml
+kubectl apply -k platform/sealed-secrets   # opens the SealedSecrets in apps/ (scenario 015)
 kubectl apply -k apps/
 ```
 
@@ -57,7 +58,8 @@ Kubernetes IN Docker.
 
 ```
 cluster/      kind cluster definition, with Secrets encrypted at rest
-apps/         Kubernetes manifests
+apps/         Kubernetes manifests (Kustomize), secrets only as SealedSecrets
+platform/     cluster add-ons: the Sealed Secrets controller, pinned by digest
 image/        the Dockerfile the pipeline builds, scans and publishes; image/TAG names it
 scripts/      checks shared by GitHub Actions and Jenkins (pinned digest, exception guard),
               and measure-rollout.sh, which counts failed requests during a rollout
@@ -90,9 +92,12 @@ measure both directions.
 `.github/workflows/smoke.yml` - on every pull request, checks that the manifest
 pins the digest the registry has, creates a throwaway three-node kind cluster
 in CI, deploys `apps/` (pulling the image by that digest), waits for the
-rollout and calls the Service from inside the cluster. Scenarios 008 and 009.
+rollout and calls the Service from inside the cluster, then checks that
+`/private/` answers 401 without the password and 200 with a test one: the
+behaviour, not only the syntax. Scenarios 008, 009 and 015.
 
-`.github/workflows/security.yml` - secret scan (gitleaks), manifest scan
+`.github/workflows/security.yml` - secret scan (gitleaks 8.30.1, the same
+version as Jenkins, with one measured exception in `.gitleaks.toml`), manifest scan
 (Trivy config), code and dependencies (Semgrep SAST, Trivy filesystem SCA;
 scenario 011), then the image: build, a guard that the running config does
 not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
@@ -136,8 +141,9 @@ and the scripts that break it on purpose. Scenario 006.
 | 012 | A config change reaches every pod - and nginx keeps serving the old one | every pod, for as long as nobody restarts them | ConfigMap name hashed by Kustomize, so the change rolls the pods | old config still served 3 min 40 s after the file changed; ~10 s with the fix |
 | 013 | A rolling update with `maxUnavailable: 0` still drops requests | 1 to 3 requests per rollout | 5 s preStop sleep | 4 of 4 rollouts lost requests before, 0 of 3 after |
 | 014 | A Secret is stored in plain text - and once encrypted, the key can take the API down | every Secret, Argo CD's included | encryption at rest in the cluster definition, key outside Git, every Secret rewritten | 5 of 6 in plain text before, 0 after; API unready until the bad object was removed |
+| 015 | A Secret through GitOps - the value stays out of Git, and the controller's key becomes the one to lose | every Secret delivered through Git | Sealed Secrets; key backup outside Git; CI tests that `/private/` asks for the password | Secret back 2 s after the key was restored, stuck rollout done in 76 s |
 
-14 scenarios documented, all 14 measured.
+15 scenarios documented, all 15 measured.
 
 <!-- END:scenarios -->
 
@@ -176,6 +182,14 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**Valid syntax is not correct behaviour.** A password page answered 200 with no
+password at all - nginx ran `return` before the password check - and the
+pipeline's `nginx -T` guard passed it. CI now asks the page itself: 401
+without the password, 200 with it. The same scenario found the pipeline had
+been red for three pushes, a secret scanner whose version was not pinned, and
+a scan that covered only the pushed commits while its comment said "whole
+history". Scenario 015.
 
 **A file that changed is not a process that changed.** A config change to a
 ConfigMap with a fixed name reached the file in every pod in 15 to 18 s, and
@@ -314,7 +328,7 @@ before it ever becomes an incident.
 - [ ] Ingress
 - [x] ConfigMap: config as part of the release, hashed name (012)
 - [x] Secret: encrypted at rest, key outside Git, a wrong key measured (014)
-- [ ] a Secret delivered through GitOps without its value in Git
+- [x] a Secret delivered through GitOps without its value in Git: Sealed Secrets, key loss and restore measured (015)
 - [x] probes and resource requests - the health contract
 - [x] rolling update and rollback
 - [ ] storage
