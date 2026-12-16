@@ -1,0 +1,5 @@
+[
+  { "op": "replace",
+    "path": "/spec/template/spec/containers/0/readinessProbe/httpGet/path",
+    "value": "/does-not-exist" }
+]
