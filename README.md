@@ -75,7 +75,8 @@ ready (`maxUnavailable: 0`).
 pods, selected by label, never by IP.
 
 `gitops/web-app.yaml` - an Argo CD Application with automated sync, prune and
-self-heal: whatever is in `apps/` on `main` is what runs.
+self-heal: whatever is in `apps/` on `main` is what runs. Scenarios 004 and 005
+measure both directions.
 
 `.github/workflows/security.yml` - secret scan (gitleaks), manifest scan
 (Trivy config), then the image: build, a guard that the running config does
@@ -95,12 +96,12 @@ and the scripts that break it on purpose. Scenario 006.
 | 001 | Pod deleted by hand | one of three replicas | replicaset-controller + scheduler + kubelet | under 1s warm, 6-8s cold |
 | 002 | Does the Service notice a pod that died? | one third of the traffic | endpoints controller | 1s warm |
 | 003 | A release that starts but cannot serve - does it take traffic? | one release; zero user impact | readiness probe + `maxUnavailable: 0`, then `rollout undo` | 0.3s (undo) |
-| 004 | Someone scales the deployment by hand - who notices? | two thirds of the capacity | Argo CD self-heal | to measure |
-| 005 | A bad image tag reaches main - roll back through Git | one release | `git revert` + Argo CD sync | to measure |
+| 004 | Someone scales the deployment by hand - who notices? | two thirds of the capacity for ~3s | Argo CD self-heal (under 1s to act) | 3.3s |
+| 005 | A bad release reaches main - roll back through Git | one release; no traffic to the bad pod | `git revert` + Argo CD automated sync | 326s (polling) |
 | 006 | A message that can never succeed - does it block the queue? | one consumer spinning forever (38,509 redeliveries) | `basic.reject` + delivery limit + dead-letter exchange | n/a |
 | 007 | The security gate blocks the official image | none in the cluster | upgrade, rebuild, expiring risk acceptance with a guard | n/a |
 
-7 scenarios documented, 5 measured, 2 to measure.
+7 scenarios documented, all 7 measured.
 
 <!-- END:scenarios -->
 
@@ -132,6 +133,14 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**Git is polled, the cluster is watched.** Argo CD undid a manual
+`kubectl scale` in under a second (scenario 004) - and still the two pods it
+had deleted were gone, so the service ran on one replica for three seconds.
+A revert pushed to `main` took 5 min 26 s to be applied (scenario 005), all of
+it waiting for the poll; the rollback itself took a second. Same tool, two
+clocks, and the slow one is fine only because the readiness probe kept the bad
+release away from traffic the whole time.
 
 **A retry limit you have not watched fire is a hope, not a control.** The
 queue had a dead-letter exchange and `x-delivery-limit: 3` and looked right on
@@ -224,7 +233,8 @@ before it ever becomes an incident.
 - [x] rolling update and rollback
 - [ ] storage
 - [ ] troubleshooting runbook
-- [ ] Argo CD and GitOps reconciliation (Application written; scenarios 004-005 to measure)
+- [x] Argo CD and GitOps reconciliation - drift undone in under 1s, revert applied in 5.5 min (004, 005)
+- [ ] GitHub webhook so a revert does not wait for the poll
 - [x] security pipeline: secret scan, manifest scan, image gate, SBOM, GHCR
 - [x] messaging: dead-letter exchange and bounded retries, measured (006)
 - [ ] zero-downtime strategies with automatic rollback
