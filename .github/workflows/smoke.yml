@@ -1,0 +1,63 @@
+# Deploys apps/ to a throwaway kind cluster and calls the service.
+# The security workflow checks what the release is made of (CVEs, secrets,
+# misconfiguration). This one checks whether it works: scenario 005 showed a
+# release with a broken readiness probe passing security in 39 s.
+name: smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy to a throwaway cluster and call it
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # same rule as the security workflow: the manifest says which image runs
+      - name: image from the manifest
+        run: echo "IMAGE=$(grep -m1 'image:' apps/web-deployment.yaml | awk '{print $2}')" >> "$GITHUB_ENV"
+
+      # build it here instead of pulling from GHCR: a pull request must test
+      # the image it would ship, not the one already published
+      - name: build
+        run: docker build -t "$IMAGE" image/
+
+      - name: cluster (same definition as the lab, 3 nodes)
+        uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          config: cluster/kind-cluster.yaml
+          cluster_name: lab
+
+      - name: load the image into the nodes (no registry involved)
+        run: kind load docker-image "$IMAGE" --name lab
+
+      - name: apply
+        run: kubectl apply -f apps/
+
+      # the readiness probe is the test: a pod that cannot serve never becomes
+      # Ready, the rollout never completes, and this step fails
+      - name: rollout must complete
+        run: kubectl rollout status deploy/web --timeout=120s
+
+      # through the Service name, from inside the cluster: DNS + Service + pod
+      - name: call the service
+        run: |
+          kubectl run smoke --image=curlimages/curl:8.24.0 --restart=Never --command -- \
+            curl -fsS -o /dev/null -w 'HTTP %{http_code} in %{time_total}s\n' http://web/
+          kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/smoke --timeout=60s
+          kubectl logs pod/smoke
+
+      - name: what the cluster saw
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe deploy web | tail -25
+          kubectl get events --sort-by=.lastTimestamp | tail -30
