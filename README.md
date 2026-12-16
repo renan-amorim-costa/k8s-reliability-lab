@@ -103,8 +103,9 @@ version as Jenkins, with one measured exception in `.gitleaks.toml`), manifest s
 scenario 011), then the image: build, a guard that the running config does
 not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
 (CycloneDX, Syft) and, on `main` only, push to GHCR. Scenario 007 is the story
-of getting that gate to green. Every action in both workflows is pinned by
-commit SHA, and all five jobs are required to merge into `main`.
+of getting that gate to green. Every action in every workflow is pinned by
+commit SHA, and six jobs across the three workflows (security, smoke,
+docs) are required to merge into `main`.
 
 `Jenkinsfile` + `jenkins/` - the same gates as the security workflow, on
 Jenkins: secrets (gitleaks), manifests (Trivy config), pinned digest, build,
