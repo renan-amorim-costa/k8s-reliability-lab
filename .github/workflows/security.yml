@@ -23,6 +23,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # the same gitleaks as Jenkins (jenkins/shared-library/vars/gitleaksScan.groovy);
+          # the action's default, 8.24.3, ignores the allowlist in .gitleaks.toml
+          GITLEAKS_VERSION: "8.30.1"
 
   manifests:
     name: manifest misconfiguration (trivy config)

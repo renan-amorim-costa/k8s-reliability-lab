@@ -1,0 +1,6 @@
+# Findings reviewed and accepted, one fingerprint each (commit:file:rule:line).
+# The scan reads the whole history, so a commit stays in it for good.
+
+# scenario 014: the demonstration value "s3cr3t-014-before-encryption",
+# created for the test and shown in the write-up on purpose; not a credential
+9f32bafadd6c0edffb46cf47c4efb6ddd96815ab:scenarios/014-secret-stored-in-plain-text.md:generic-api-key:21

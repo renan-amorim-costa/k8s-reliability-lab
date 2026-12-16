@@ -1,0 +1,18 @@
+# gitleaks: the default rules, plus one exception that was measured.
+# Read by the GitHub Action and by the Jenkins shared library alike
+# (both run gitleaks 8.30.1; 8.24.3 ignores this allowlist).
+
+# A SealedSecret's encryptedData is ciphertext that only the lab cluster's
+# controller can open (scenario 015). generic-api-key flags it at random: one
+# sealing passed, the next re-sealing of the same password failed.
+# The exception is the shape of the line - a key followed by a ciphertext of
+# 300+ characters starting with "Ag" - and deliberately not the file name:
+# with a `paths` entry, gitleaks 8.30.1 let a GitHub token in a .sealed.yaml
+# file through, even with condition = "AND" (measured).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SealedSecret ciphertext"
+regexTarget = "line"
+regexes = ['''^\s+[\w.-]+: Ag[A-Za-z0-9+/]{300,}={0,2}\s*$''']

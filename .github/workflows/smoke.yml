@@ -27,12 +27,35 @@ jobs:
       - name: the manifest pins the published digest
         run: bash scripts/check-pin.sh
 
+      # the cluster definition encrypts Secrets at rest with a key kept out of
+      # Git (scenario 014): this throwaway cluster gets a key made here
+      - name: encryption key for Secrets at rest
+        run: bash cluster/encryption-config.sh
+
       - name: cluster (same definition as the lab, 3 nodes)
         uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           version: v0.33.0
           config: cluster/kind-cluster.yaml
           cluster_name: lab
+
+      # the same controller as the lab, from the same pinned manifest
+      - name: Sealed Secrets controller
+        run: |
+          kubectl apply -k platform/sealed-secrets
+          kubectl -n kube-system rollout status deploy/sealed-secrets-controller --timeout=120s
+
+      # the SealedSecret in apps/ opens only in the lab cluster, whose key never
+      # leaves it (scenario 015). Here a Secret of the same name is created with
+      # a password made for this run; the controller cannot open the sealed one
+      # and leaves this Secret alone.
+      - name: a test password in place of the sealed one
+        run: |
+          pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          printf 'lab:%s\n' "$(openssl passwd -apr1 "$pw")" > htpasswd
+          kubectl create secret generic web-basic-auth --from-file=htpasswd
+          echo "TEST_PW=$pw" >> "$GITHUB_ENV"
 
       - name: apply
         run: kubectl apply -k apps/
@@ -49,6 +72,20 @@ jobs:
             curl -fsS -o /dev/null -w 'HTTP %{http_code} in %{time_total}s\n' http://web/
           kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/smoke --timeout=60s
           kubectl logs pod/smoke
+
+      # behaviour, not syntax: nginx -T accepted a /private/ that answered 200
+      # with no password at all (scenario 015)
+      - name: /private/ asks for the password
+        run: |
+          kubectl run smoke-auth --image=curlimages/curl:8.24.0 --restart=Never --command -- sh -c "
+            a=\$(curl -s -o /dev/null -w '%{http_code}' http://web/private/)
+            b=\$(curl -s -o /dev/null -w '%{http_code}' -u lab:wrong http://web/private/)
+            c=\$(curl -s -o /dev/null -w '%{http_code}' -u lab:$TEST_PW http://web/private/)
+            echo \"no password: \$a, wrong password: \$b, test password: \$c (want 401 401 200)\"
+            [ \$a = 401 ] && [ \$b = 401 ] && [ \$c = 200 ]"
+          kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/smoke-auth --timeout=60s \
+            || { kubectl logs pod/smoke-auth; exit 1; }
+          kubectl logs pod/smoke-auth
 
       - name: what the cluster saw
         if: failure()
