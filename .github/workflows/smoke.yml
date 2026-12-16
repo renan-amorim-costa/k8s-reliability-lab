@@ -35,7 +35,7 @@ jobs:
           cluster_name: lab
 
       - name: apply
-        run: kubectl apply -f apps/
+        run: kubectl apply -k apps/
 
       # the readiness probe is the test: a pod that cannot serve never becomes
       # Ready, the rollout never completes, and this step fails

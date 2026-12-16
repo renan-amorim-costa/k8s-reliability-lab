@@ -1,0 +1,14 @@
+# apps/ is built with Kustomize: Argo CD detects this file, and CI and the
+# smoke test apply it with kubectl apply -k.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - web-deployment.yaml
+  - web-service.yaml
+configMapGenerator:
+  - name: web-nginx
+    files:
+      - default.conf=nginx/default.conf
+    options:
+      # a fixed name, as a hand-written ConfigMap would have (scenario 012)
+      disableNameSuffixHash: true

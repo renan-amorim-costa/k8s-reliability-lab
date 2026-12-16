@@ -32,7 +32,7 @@ pipeline {
             }
         }
         stage('Exception guard') {
-            steps { sh 'bash scripts/exception-guard.sh "$IMAGE"' }
+            steps { sh 'bash scripts/exception-guard.sh "$IMAGE" apps/nginx' }
         }
         stage('Image gate') {
             steps { trivyGate(mode: 'image', target: 'image.tar') }

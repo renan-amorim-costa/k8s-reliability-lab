@@ -95,7 +95,7 @@ jobs:
       - name: build
         run: docker build -t "$IMAGE" image/
       - name: exception guard - the features the accepted CVEs need stay off
-        run: bash scripts/exception-guard.sh "$IMAGE"
+        run: bash scripts/exception-guard.sh "$IMAGE" apps/nginx
       - name: scan the built image (gate)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
