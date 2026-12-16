@@ -34,9 +34,12 @@ jobs:
   image:
     name: image vulnerabilities and SBOM
     runs-on: ubuntu-latest
-    env:
-      IMAGE: nginxinc/nginx-unprivileged:1.29-alpine
     steps:
+      - uses: actions/checkout@v7
+      # scan the image the cluster actually runs: read it from the manifest
+      # instead of repeating the tag here, so the two can never disagree
+      - name: image from the manifest
+        run: echo "IMAGE=$(grep -m1 'image:' apps/web-deployment.yaml | awk '{print $2}')" >> "$GITHUB_ENV"
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
