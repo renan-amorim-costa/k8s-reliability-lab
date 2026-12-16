@@ -5,8 +5,8 @@ blast_radius: every node that pulls the tag later gets bytes nobody tested; a ro
 detection: CI push logs (one digest per push) against the pods' imageID
 recovered_by: manifest pinned by digest, checked against the registry in CI; CI publishes a tag once and refuses to overwrite it
 recovery_seconds_warm: "n/a"
-measurement: TO MEASURE - pods' imageID after Argo CD applies the pinned manifest; publish step on the next push to main
-status: to-measure
+measurement: "digests from the docker push lines of ten security runs; pods' imageID before and after; publish and pin-check lines from the first runs with the fix; Pulled events"
+status: measured
 ---
 
 ## The question
@@ -90,8 +90,59 @@ kubectl get pods -l app=web -o jsonpath='{range .items[*]}{.metadata.name} {.sta
 
 ## What happened
 
-TO FILL with the real output.
+Push of `eab9092` at 15:09:47 UTC.
+
+```
+security  ...:1.30.6-patch1 is already published and image/ did not change: nothing to publish
+smoke     ...:1.30.6-patch1 pinned at sha256:791657bd... - matches the registry
+          HTTP 200 in 0.001634s
+```
+
+The tag stopped moving: for the first time since `e950013`, a push to `main`
+did not write a new image under `1.30.6-patch1`.
+
+Argo CD applied the pinned manifest at 15:10:34 (automated sync, 47 s after
+the push - this time the poll came early). The pod template changed, so it was
+a rolling update to a new ReplicaSet:
+
+```
+web-74474b86dc-kfmf4  lab-worker2  Ready 15:10:39  ...@sha256:791657bd...
+web-74474b86dc-q2tvv  lab-worker   Ready 15:10:44  ...@sha256:791657bd...
+web-74474b86dc-z5nbp  lab-worker2  Ready 15:10:47  ...@sha256:791657bd...
+
+Pulled  kfmf4  Successfully pulled image "...:1.30.6-patch1@sha256:791657bd..." in 3.035s   (lab-worker2)
+Pulled  q2tvv  Successfully pulled image "...:1.30.6-patch1@sha256:791657bd..." in 3.094s   (lab-worker)
+Pulled  z5nbp  already present on machine                                           (lab-worker2)
+```
+
+- All three pods now run the digest the manifest names, the registry holds
+  and smoke tested.
+- With the tag, the nodes had answered from cache for an hour. With the
+  digest, each node pulled once (32 MB, about 3 s), because a digest it did
+  not have cannot be satisfied by an image that merely has the same name.
+  The second pod on `lab-worker2` found the digest already there.
+- From push to three Ready pods on the pinned image: 60 s.
 
 ## Lesson
 
-TO FILL.
+**A tag is a name, a digest is the thing.** `1.30.6-patch1` looked like a
+pinned version and held ten different images in one afternoon. Nothing broke,
+which is the dangerous part: the cluster ran an image that no longer existed
+under that name, and the next node would have run one that no scenario had
+tested. Rollback by tag has the same flaw - "go back to the previous tag" may
+not give back the previous bytes.
+
+**The cache hides it.** `IfNotPresent` is why every pod agreed: they never
+asked the registry. Drift between what is published and what runs stays
+invisible until a node is replaced, which is exactly when nobody is looking.
+
+**Make the pin checked, not just written.** A digest typed into a manifest can
+go stale too. Smoke compares it with the registry on every pull request and
+deploys by it, and the security workflow refuses to overwrite a published tag,
+so the two cannot drift apart silently.
+
+**What is still open:** the build itself is not reproducible (`apk upgrade`
+at build time), so rebuilding the same commit gives a new digest. That is now
+harmless - a tag is published once - but it means "rebuild from source" is not
+a way to recover a lost image. Signing the digest (cosign) and verifying it at
+admission would be the next layer; not done here.

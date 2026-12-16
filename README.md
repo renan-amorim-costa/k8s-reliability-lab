@@ -107,9 +107,9 @@ and the scripts that break it on purpose. Scenario 006.
 
 | 008 | The pipeline is green on a broken release - make it catch one | none, caught before the merge | smoke test on a throwaway kind cluster in CI | red in 3 min 9 s |
 
-| 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | to measure |
+| 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | 60s push to pinned pods |
 
-9 scenarios documented, 8 measured.
+9 scenarios documented, all 9 measured.
 
 <!-- END:scenarios -->
 
@@ -148,6 +148,13 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**A tag is a name, a digest is the thing.** `1.30.6-patch1` held ten
+different images in one afternoon, because every push to `main` rebuilt and
+re-pushed it. The cluster was running the first of the ten and nobody could
+tell, because `IfNotPresent` meant no node ever asked the registry again. The
+manifest now pins the digest, smoke checks the pin against the registry, and
+CI publishes a tag once (scenario 009).
 
 **Test that it works, not only what it is made of.** The security pipeline
 passed a release whose readiness probe pointed at a 404 (scenario 005). A smoke
