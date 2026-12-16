@@ -87,6 +87,18 @@ jobs:
             || { kubectl logs pod/smoke-auth; exit 1; }
           kubectl logs pod/smoke-auth
 
+      # failure injected on purpose, measured from a client inside the cluster:
+      # one request every 0.2 s through the Service; a single failed request
+      # fails the pull request (scenario 016). Both run even if one fails, so
+      # one finding does not hide the other (scenario 011).
+      - name: "inject: roll every pod under traffic (a release)"
+        if: ${{ !cancelled() }}
+        run: bash scripts/measure-rollout.sh restart 40
+
+      - name: "inject: delete a pod under traffic (a drain or an eviction)"
+        if: ${{ !cancelled() }}
+        run: bash scripts/measure-rollout.sh kill 30
+
       - name: what the cluster saw
         if: failure()
         run: |
