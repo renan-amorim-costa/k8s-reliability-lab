@@ -129,9 +129,7 @@ and the scripts that break it on purpose. Scenario 006.
 | 005 | A bad release reaches main - roll back through Git | one release; no traffic to the bad pod | `git revert` + Argo CD automated sync | 326s (polling) |
 | 006 | A message that can never succeed - does it block the queue? | one consumer spinning forever (38,509 redeliveries) | `basic.reject` + delivery limit + dead-letter exchange | n/a |
 | 007 | The security gate blocks the official image | none in the cluster | upgrade, rebuild, expiring risk acceptance with a guard | n/a |
-
 | 008 | The pipeline is green on a broken release - make it catch one | none, caught before the merge | smoke test on a throwaway kind cluster in CI | red in 3 min 9 s |
-
 | 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | 60s push to pinned pods |
 | 010 | The same pipeline on Jenkins - the build fails on a network nobody configured | every Jenkins build | explicit DNS for the Docker-in-Docker daemon | red build #1, green build #2 in 51s |
 | 011 | SAST and SCA added - the first finding is the pipeline itself | none in the cluster; 12 actions pulled by a movable tag | actions pinned by commit SHA; SCA runs even when SAST failed | gate red in 23 s, green in 32 s; bad PR blocked |
