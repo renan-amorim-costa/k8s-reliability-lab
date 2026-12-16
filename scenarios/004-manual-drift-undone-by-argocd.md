@@ -1,6 +1,9 @@
 ---
 id: "004"
 title: Someone scales the deployment by hand - who notices?
+table_broke: "two thirds of the capacity for ~3s"
+table_recovered_by: "Argo CD self-heal (under 1s to act)"
+table_recovery: "3.3s"
 blast_radius: two thirds of the capacity, silently
 detection: Argo CD application status OutOfSync, then Synced
 recovered_by: Argo CD self-heal (automated sync with selfHeal true)

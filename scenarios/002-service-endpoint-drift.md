@@ -1,6 +1,9 @@
 ---
 id: "002"
 title: Does the Service notice a pod that died?
+table_broke: "one third of the traffic"
+table_recovered_by: "endpoints controller"
+table_recovery: "1s warm"
 blast_radius: one third of the traffic for a service with three backends
 detection: kubectl get endpoints web
 recovered_by: endpoints controller (after replicaset-controller + scheduler + kubelet)

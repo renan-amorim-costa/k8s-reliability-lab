@@ -1,6 +1,9 @@
 ---
 id: "003"
 title: A release that starts but cannot serve - does it take traffic?
+table_broke: "one release; zero user impact"
+table_recovered_by: "readiness probe + `maxUnavailable: 0`, then `rollout undo`"
+table_recovery: "0.3s (undo)"
 blast_radius: one release; zero user impact if the health contract holds
 detection: kubectl rollout status deploy/web (stalls) + kubectl get endpoints web
 recovered_by: readiness probe + rolling update with maxUnavailable 0, then kubectl rollout undo

@@ -1,6 +1,9 @@
 ---
 id: "006"
 title: A message that can never succeed - does it block the queue?
+table_broke: "one consumer spinning forever (38,509 redeliveries)"
+table_recovered_by: "`basic.reject` + delivery limit + dead-letter exchange"
+table_recovery: "n/a"
 blast_radius: one consumer spinning on two messages forever (run 1 - 38,509 redeliveries); the rest of the queue kept flowing
 detection: node messaging/queue-depth.js (exit 2 when the DLQ is not empty)
 recovered_by: nack without requeue + dead-letter exchange for poison; basic.reject + x-delivery-limit 3 for the retry loop

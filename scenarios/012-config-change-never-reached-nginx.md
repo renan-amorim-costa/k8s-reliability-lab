@@ -1,6 +1,9 @@
 ---
 id: "012"
 title: A config change reaches every pod - and nginx keeps serving the old one
+table_broke: "every pod, for as long as nobody restarts them"
+table_recovered_by: "ConfigMap name hashed by Kustomize, so the change rolls the pods"
+table_recovery: "old config still served 3 min 40 s after the file changed; ~10 s with the fix"
 blast_radius: every pod; the new configuration was in the files and not in the process, with nothing reporting it
 detection: a response header that names the config version (X-Config-Version), compared with the file inside the pod
 recovered_by: ConfigMap name carries a hash of its content (Kustomize), so a config change is a new pod template and a rollout

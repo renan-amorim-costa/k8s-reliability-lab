@@ -1,6 +1,9 @@
 ---
 id: "014"
 title: A Secret is stored in plain text - and once encrypted, the key can take the API down
+table_broke: "every Secret, Argo CD's included"
+table_recovered_by: "encryption at rest in the cluster definition, key outside Git, every Secret rewritten"
+table_recovery: "5 of 6 in plain text before, 0 after; API unready until the bad object was removed"
 blast_radius: every Secret in the cluster, including the ones nobody created by hand (Argo CD's admin password and TLS key)
 detection: reading etcd directly (etcdctl) and comparing the stored bytes with the value
 recovered_by: encryption at rest (aescbc) in the cluster definition, key generated outside Git; every existing Secret rewritten

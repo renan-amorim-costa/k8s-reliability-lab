@@ -1,6 +1,9 @@
 ---
 id: "005"
 title: A bad release reaches main - roll back through Git
+table_broke: "one release; no traffic to the bad pod"
+table_recovered_by: "`git revert` + Argo CD automated sync"
+table_recovery: "326s (polling)"
 blast_radius: one release; zero user impact if the rollout keeps the old pods
 detection: Argo CD health Progressing (Degraded after the progress deadline); new pod 0/1, readiness 404
 recovered_by: git revert + Argo CD automated sync

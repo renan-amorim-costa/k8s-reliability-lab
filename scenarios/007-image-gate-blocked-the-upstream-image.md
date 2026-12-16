@@ -1,6 +1,9 @@
 ---
 id: "007"
 title: The security gate blocks the official image - what does it take to ship?
+table_broke: "none in the cluster"
+table_recovered_by: "upgrade, rebuild, expiring risk acceptance with a guard"
+table_recovery: "n/a"
 blast_radius: none in the cluster; the image never left CI until it passed
 detection: trivy image scan in .github/workflows/security.yml (HIGH and CRITICAL with a fix fail the build)
 recovered_by: base line upgrade, rebuild with Alpine fixes, expiring risk acceptance guarded by a config check

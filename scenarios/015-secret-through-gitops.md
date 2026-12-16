@@ -1,6 +1,9 @@
 ---
 id: "015"
 title: A Secret through GitOps - the value stays out of Git, and the controller's key becomes the one to lose
+table_broke: "every Secret delivered through Git"
+table_recovered_by: "Sealed Secrets; key backup outside Git; CI tests that `/private/` asks for the password"
+table_recovery: "Secret back 2 s after the key was restored, stuck rollout done in 76 s"
 blast_radius: every Secret delivered through Git; with the controller key lost, the next pod that needs one never starts
 detection: SealedSecret status ("no key could decrypt secret"), Argo CD health Degraded, pod events FailedMount; in CI, a request that must get 401
 recovered_by: the controller key restored from a backup kept outside Git; CI tests the password page's behaviour, not only its syntax

@@ -1,6 +1,9 @@
 ---
 id: "010"
 title: The same pipeline on Jenkins - the build fails on a network nobody configured
+table_broke: "every Jenkins build"
+table_recovered_by: "explicit DNS for the Docker-in-Docker daemon"
+table_recovery: "red build #1, green build #2 in 51s"
 blast_radius: every Jenkins build; the pipeline code was right, the daemon could not resolve names
 detection: Jenkins console - apk "DNS: transient error", trivy "failed to download checks bundle"
 recovered_by: an explicit DNS for the Docker-in-Docker daemon (docker compose command --dns)

@@ -1,6 +1,9 @@
 ---
 id: "001"
 title: Pod deleted by hand
+table_broke: "one of three replicas"
+table_recovered_by: "replicaset-controller + scheduler + kubelet"
+table_recovery: "under 1s warm, 6-8s cold"
 blast_radius: one of three replicas
 detection: kubectl get pods
 recovered_by: replicaset-controller + default-scheduler + kubelet

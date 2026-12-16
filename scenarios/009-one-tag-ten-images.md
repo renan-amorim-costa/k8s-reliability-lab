@@ -1,6 +1,9 @@
 ---
 id: "009"
 title: One tag, ten different images - which one is running?
+table_broke: "every node that pulls the tag later"
+table_recovered_by: "pin by digest, checked in CI; publish each tag once"
+table_recovery: "60s push to pinned pods"
 blast_radius: every node that pulls the tag later gets bytes nobody tested; a rollback by tag may not return what ran before
 detection: CI push logs (one digest per push) against the pods' imageID
 recovered_by: manifest pinned by digest, checked against the registry in CI; CI publishes a tag once and refuses to overwrite it

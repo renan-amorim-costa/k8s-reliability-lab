@@ -1,6 +1,9 @@
 ---
 id: "013"
 title: A rolling update with maxUnavailable 0 still drops requests
+table_broke: "1 to 3 requests per rollout"
+table_recovered_by: "5 s preStop sleep"
+table_recovery: "4 of 4 rollouts lost requests before, 0 of 3 after"
 blast_radius: a few requests per rollout (1 to 3 measured), each one a refused connection or a 2 s timeout for that client
 detection: scripts/measure-rollout.sh - traffic through the Service from inside the cluster during the rollout
 recovered_by: a 5 s preStop sleep, so a pod keeps serving while the Service stops sending it traffic

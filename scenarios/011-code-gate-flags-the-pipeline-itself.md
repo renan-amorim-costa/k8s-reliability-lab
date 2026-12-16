@@ -1,6 +1,9 @@
 ---
 id: "011"
 title: A code and dependency gate - its first finding is the pipeline itself
+table_broke: "none in the cluster; 12 actions pulled by a movable tag"
+table_recovered_by: "actions pinned by commit SHA; SCA runs even when SAST failed"
+table_recovery: "gate red in 23 s, green in 32 s; bad PR blocked"
 blast_radius: none in the cluster; the risk is code or a dependency that nobody scanned reaching main
 detection: security workflow, job "code and dependencies (semgrep, trivy fs)" - Semgrep (SAST) and Trivy filesystem scan (SCA)
 recovered_by: pin every action by commit SHA; run SCA even when SAST failed; the bad pull request is never merged

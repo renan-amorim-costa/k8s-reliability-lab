@@ -1,0 +1,23 @@
+# The scenario table in README.md is generated from scenarios/*.md by
+# scripts/scenario-table.py. This fails when one is edited and not the other,
+# or when a blank line splits the table, as it did after row 007 unnoticed.
+name: docs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  table:
+    name: scenario table matches scenarios/
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: README table generated from the scenarios
+        run: python3 scripts/scenario-table.py --check

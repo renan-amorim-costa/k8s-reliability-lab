@@ -1,6 +1,9 @@
 ---
 id: "008"
 title: The pipeline is green on a broken release - make it catch one
+table_broke: "none, caught before the merge"
+table_recovered_by: "smoke test on a throwaway kind cluster in CI"
+table_recovery: "red in 3 min 9 s"
 blast_radius: none if caught; scenario 005 shows what it costs when it is not
 detection: smoke workflow - kubectl rollout status on a throwaway kind cluster fails
 recovered_by: the pull request is never merged
