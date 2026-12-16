@@ -100,7 +100,10 @@ smoke failed (3 min 8 s; the three security checks passed again). The
 repository admin role can bypass the rule, so the owner can keep pushing
 straight to `main` in a one-person repository; that bypass is the documented
 exception, and in a team nobody would hold it. The block was read from the
-GitHub API; a merge was not attempted.
+GitHub API; a merge was not attempted. The bypass is not silent: the next direct push to `main`
+was accepted with `remote: Bypassed rule violations for refs/heads/main: - 4 of
+4 required status checks are expected.`, so every use of the exception leaves
+a line in the push output and in the ruleset's insights.
 
 **What this smoke test does not cover.** It proves the pods become Ready and
 `/` answers 200 through the Service. It does not test behaviour under load,

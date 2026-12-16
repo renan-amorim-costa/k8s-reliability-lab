@@ -39,9 +39,11 @@ jobs:
       packages: write          # push to ghcr.io with the workflow's own token, no stored secret
     steps:
       - uses: actions/checkout@v7
-      # the manifest is the single source of truth for which image runs
-      - name: image from the manifest
-        run: echo "IMAGE=$(grep -m1 'image:' apps/web-deployment.yaml | awk '{print $2}')" >> "$GITHUB_ENV"
+        with: { fetch-depth: 0 }   # the publish step compares this push with the previous one
+      # image/TAG names what this directory builds; the manifest says which
+      # published digest runs (scenario 009)
+      - name: image to build
+        run: echo "IMAGE=ghcr.io/renan-amorim-costa/k8s-reliability-lab-web:$(cat image/TAG)" >> "$GITHUB_ENV"
       - name: build
         run: docker build -t "$IMAGE" image/
       - name: exception guard - the features the accepted CVEs need stay off
@@ -66,12 +68,33 @@ jobs:
           image: ${{ env.IMAGE }}
           format: cyclonedx-json
           artifact-name: sbom-web.cdx.json
-      # publish only what passed the gate, and only from main
-      - if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      # publish only what passed the gate, only from main, and only once:
+      # a published tag is never overwritten (scenario 009)
+      - name: publish once - a tag is never overwritten
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=HEAD~1
+          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
+            if git diff --quiet "$BEFORE" HEAD -- image/ ':!image/TAG'; then
+              echo "$IMAGE is already published and image/ did not change: nothing to publish"
+              echo "PUBLISH=false" >> "$GITHUB_ENV"
+            else
+              echo "::error::image/ changed but $IMAGE is already published - bump image/TAG"
+              exit 1
+            fi
+          else
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
+          fi
+      - if: env.PUBLISH == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        run: docker push "$IMAGE"
+      - if: env.PUBLISH == 'true'
+        name: push, then print the digest to pin in apps/web-deployment.yaml
+        run: |
+          docker push "$IMAGE"
+          echo "pin this: $IMAGE@$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')"

@@ -107,7 +107,9 @@ and the scripts that break it on purpose. Scenario 006.
 
 | 008 | The pipeline is green on a broken release - make it catch one | none, caught before the merge | smoke test on a throwaway kind cluster in CI | red in 3 min 9 s |
 
-8 scenarios documented, all 8 measured.
+| 009 | One tag, ten different images - which one is running? | every node that pulls the tag later | pin by digest, checked in CI; publish each tag once | to measure |
+
+9 scenarios documented, 8 measured.
 
 <!-- END:scenarios -->
 
@@ -131,8 +133,15 @@ something, not when upstream does. And alpine is 26 MB against 63 MB for the
 default image, which the kubelet reports in the pull event: 60% less to pull on
 every node.
 *Update:* the deployment now runs an image built here from
-`nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (non-root, port 8080), still
-pinned by tag - scenario 007 explains why.
+`nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (non-root, port 8080) -
+scenario 007 explains why - and it is pinned by **digest**, not by tag:
+the same tag held ten different images in one afternoon (scenario 009).
+
+**Changing the image takes two commits.** First, change `image/` and bump
+`image/TAG`: CI builds, scans and publishes that tag once, and prints its
+digest. Then pin that digest in `apps/web-deployment.yaml`: smoke checks the
+pin against the registry and Argo CD rolls it out. A published tag is never
+overwritten.
 
 **Local cluster, not managed.** EKS would cost money per hour and add IAM to
 every lesson. The reliability behaviour this lab is about - reconciliation,

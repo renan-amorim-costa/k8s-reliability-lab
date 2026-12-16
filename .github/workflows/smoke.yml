@@ -2,6 +2,8 @@
 # The security workflow checks what the release is made of (CVEs, secrets,
 # misconfiguration). This one checks whether it works: scenario 005 showed a
 # release with a broken readiness probe passing security in 39 s.
+# It deploys the manifest as written: the image is pulled from GHCR by the
+# digest the manifest pins, the same bytes Argo CD would run.
 name: smoke
 
 on:
@@ -20,14 +22,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # same rule as the security workflow: the manifest says which image runs
-      - name: image from the manifest
-        run: echo "IMAGE=$(grep -m1 'image:' apps/web-deployment.yaml | awk '{print $2}')" >> "$GITHUB_ENV"
-
-      # build it here instead of pulling from GHCR: a pull request must test
-      # the image it would ship, not the one already published
-      - name: build
-        run: docker build -t "$IMAGE" image/
+      # the manifest must pin a digest, and it must be the digest the registry
+      # has for that tag: what is tested here is byte for byte what runs
+      - name: the manifest pins the published digest
+        run: |
+          ref=$(grep -m1 'image:' apps/web-deployment.yaml | awk '{print $2}')
+          case "$ref" in
+            *@sha256:*) ;;
+            *) echo "::error::$ref is not pinned by digest"; exit 1 ;;
+          esac
+          tag="${ref%@*}"; pinned="${ref#*@}"
+          actual=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+          if [ "$pinned" != "$actual" ]; then
+            echo "::error::the registry has $tag at $actual, the manifest pins $pinned"
+            exit 1
+          fi
+          echo "$tag pinned at $pinned - matches the registry"
 
       - name: cluster (same definition as the lab, 3 nodes)
         uses: helm/kind-action@v1.15.2
@@ -35,9 +45,6 @@ jobs:
           version: v0.33.0
           config: cluster/kind-cluster.yaml
           cluster_name: lab
-
-      - name: load the image into the nodes (no registry involved)
-        run: kind load docker-image "$IMAGE" --name lab
 
       - name: apply
         run: kubectl apply -f apps/

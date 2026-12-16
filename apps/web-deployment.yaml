@@ -29,7 +29,7 @@ spec:
           # built in CI from image/Dockerfile: nginx-unprivileged (uid 101,
           # port 8080, no root needed) with Alpine fixes applied, scanned
           # before it was published
-          image: ghcr.io/renan-amorim-costa/k8s-reliability-lab-web:1.30.6-patch1
+          image: ghcr.io/renan-amorim-costa/k8s-reliability-lab-web:1.30.6-patch1@sha256:791657bd9ded8e25d95604eb4a3f05073314608fb6b739698322840432d1e40e
           ports:
             - name: http
               containerPort: 8080
