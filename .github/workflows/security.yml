@@ -65,8 +65,11 @@ jobs:
           fi
           exit $rc
 
-      # SCA: known CVEs in the dependencies the repository declares (lock files)
+      # SCA: known CVEs in the dependencies the repository declares (lock files).
+      # Runs even when SAST failed: in scenario 011 it was skipped, and the PR
+      # showed one finding out of five. Every finding in one round trip.
       - name: dependencies (trivy fs)
+        if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
