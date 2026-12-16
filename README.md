@@ -39,6 +39,7 @@ Everything runs locally. No cloud account, no cost.
 | Docker Desktop | 29.7.2 |
 
 ```bash
+bash cluster/encryption-config.sh      # key for Secrets at rest, kept out of Git
 kind create cluster --config cluster/kind-cluster.yaml
 kubectl apply -k apps/
 ```
@@ -55,7 +56,7 @@ Kubernetes IN Docker.
 ## What is here today
 
 ```
-cluster/      kind cluster definition
+cluster/      kind cluster definition, with Secrets encrypted at rest
 apps/         Kubernetes manifests
 image/        the Dockerfile the pipeline builds, scans and publishes; image/TAG names it
 scripts/      checks shared by GitHub Actions and Jenkins (pinned digest, exception guard),
@@ -136,8 +137,9 @@ and the scripts that break it on purpose. Scenario 006.
 | 011 | SAST and SCA added - the first finding is the pipeline itself | none in the cluster; 12 actions pulled by a movable tag | actions pinned by commit SHA; SCA runs even when SAST failed | gate red in 23 s, green in 32 s; bad PR blocked |
 | 012 | A config change reaches every pod - and nginx keeps serving the old one | every pod, for as long as nobody restarts them | ConfigMap name hashed by Kustomize, so the change rolls the pods | old config still served 3 min 40 s after the file changed; ~10 s with the fix |
 | 013 | A rolling update with `maxUnavailable: 0` still drops requests | 1 to 3 requests per rollout | 5 s preStop sleep | 4 of 4 rollouts lost requests before, 0 of 3 after |
+| 014 | A Secret is stored in plain text - and once encrypted, the key can take the API down | every Secret, Argo CD's included | encryption at rest in the cluster definition, key outside Git, every Secret rewritten | 5 of 6 in plain text before, 0 after; API unready until the bad object was removed |
 
-13 scenarios documented, all 13 measured.
+14 scenarios documented, all 14 measured.
 
 <!-- END:scenarios -->
 
@@ -183,6 +185,13 @@ nginx went on serving the old configuration, because nothing told it to
 reload. Argo CD said Synced and Healthy the whole time. With a content hash in
 the ConfigMap's name, the change becomes a rollout like any other, and every
 pod served it about 10 s after the refresh. Scenario 012.
+
+**A Secret is encoded, not hidden.** In etcd the value was stored exactly as
+typed. Turning on encryption at rest encrypted the next write and nothing
+already stored, so every Secret had to be rewritten - five of six were in
+plain text, four of them Argo CD's. Then the key became the risk: with a wrong
+key, one Secret written under it made the namespace impossible to list and
+kept the API server unready even after the right key was back. Scenario 014.
 
 **Zero downtime is measured at the client.** A rolling update with
 `maxUnavailable: 0` lost 1 to 3 requests in each of four rollouts while every
@@ -306,7 +315,8 @@ before it ever becomes an incident.
 - [x] Service and internal DNS
 - [ ] Ingress
 - [x] ConfigMap: config as part of the release, hashed name (012)
-- [ ] Secret
+- [x] Secret: encrypted at rest, key outside Git, a wrong key measured (014)
+- [ ] a Secret delivered through GitOps without its value in Git
 - [x] probes and resource requests - the health contract
 - [x] rolling update and rollback
 - [ ] storage

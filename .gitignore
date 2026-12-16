@@ -12,3 +12,6 @@ Thumbs.db
 tmp/
 *.log
 node_modules/
+
+# Encryption key for Secrets at rest (cluster/encryption-config.sh, scenario 014)
+cluster/.local/
