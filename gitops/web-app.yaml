@@ -1,0 +1,25 @@
+# Argo CD watches apps/ on main and keeps the cluster equal to Git.
+#   automated  - applies new commits without anyone running kubectl
+#   selfHeal   - undoes changes made by hand in the cluster (drift)
+#   prune      - deletes from the cluster what was deleted from Git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/renan-amorim-costa/k8s-reliability-lab.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 1m }

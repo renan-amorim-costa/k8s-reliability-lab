@@ -1,0 +1,51 @@
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }   # whole history: a secret removed later still leaked
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  manifests:
+    name: manifest misconfiguration (trivy config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: apps
+          severity: HIGH,CRITICAL
+          exit-code: "1"            # gate: a HIGH or CRITICAL misconfiguration fails the PR
+
+  image:
+    name: image vulnerabilities and SBOM
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: nginxinc/nginx-unprivileged:1.29-alpine
+    steps:
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true      # gate only on what has a fix available
+          exit-code: "1"
+      - uses: anchore/sbom-action@v0.24.4
+        with:
+          image: ${{ env.IMAGE }}
+          format: cyclonedx-json
+          artifact-name: sbom-web.cdx.json

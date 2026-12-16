@@ -1,0 +1,14 @@
+# RabbitMQ for the messaging scenarios. Management UI on http://localhost:15672
+# (guest/guest works only from localhost, which is the point of a local lab).
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: lab-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # management UI and HTTP API
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

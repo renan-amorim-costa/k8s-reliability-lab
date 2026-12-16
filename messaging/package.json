@@ -1,0 +1,7 @@
+{
+  "name": "messaging-scenarios",
+  "private": true,
+  "description": "RabbitMQ failure scenarios for the reliability lab",
+  "engines": { "node": ">=22" },
+  "dependencies": { "amqplib": "^0.10.9" }
+}
