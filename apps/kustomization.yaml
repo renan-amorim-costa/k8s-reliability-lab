@@ -9,6 +9,8 @@ configMapGenerator:
   - name: web-nginx
     files:
       - default.conf=nginx/default.conf
-    options:
-      # a fixed name, as a hand-written ConfigMap would have (scenario 012)
-      disableNameSuffixHash: true
+    # No fixed name: Kustomize appends a hash of the content (web-nginx-<hash>)
+    # and rewrites the Deployment to point at it, so a config change is a pod
+    # template change and rolls out like a release, with readiness probes and
+    # maxUnavailable: 0. With a fixed name the file in the pod changed in 15-18 s
+    # and nginx kept serving the old config for minutes (scenario 012).
