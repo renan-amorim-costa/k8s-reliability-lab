@@ -252,7 +252,7 @@ before it ever becomes an incident.
 - [ ] zero-downtime strategies with automatic rollback
 - [ ] generated documentation enforced by CI
 - [x] CI that spins a real cluster and refuses a release that never becomes Ready (008)
-- [ ] smoke as a required status check (branch protection)
+- [x] smoke and the three security checks required to merge into `main` (ruleset; admin bypass for the one-person push flow)
 - [ ] CI that injects the failure and measures recovery
 
 ## Cost

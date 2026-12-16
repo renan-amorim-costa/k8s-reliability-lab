@@ -79,7 +79,7 @@ Warning  Unhealthy  pod/web-77bdfd8bf-fklp8  Readiness probe failed: HTTP probe 
 - Same ReplicaSet name again, `web-77bdfd8bf`, on a cluster that did not exist
   two minutes earlier: the name is a hash of the pod template, so the same bad
   template gets the same name on any cluster.
-- The pull request was closed without merging. `main` and the local cluster
+- Both pull requests were closed without merging. `main` and the local cluster
   never saw the change.
 
 ## Lesson
@@ -91,9 +91,16 @@ contract the cluster already enforces (scenario 003) into a check that runs
 before the merge, where a failure costs three minutes of CI instead of a
 release.
 
-**A red check only protects if it is required.** Nothing in this repository
-yet stops a merge when smoke is red: that needs branch protection with smoke
-as a required status check. Until then the check informs and a person decides.
+**A red check only protects if it is required.** On pull request #1 nothing
+stopped a merge: the check informed and a person decided. A repository ruleset
+on `main` now requires all four checks (smoke, image, trivy config, gitleaks)
+and blocks force-push and deletion. Pull request #2, carrying the same bad
+change, was reported `mergeStateStatus: BLOCKED` while the checks ran and after
+smoke failed (3 min 8 s; the three security checks passed again). The
+repository admin role can bypass the rule, so the owner can keep pushing
+straight to `main` in a one-person repository; that bypass is the documented
+exception, and in a team nobody would hold it. The block was read from the
+GitHub API; a merge was not attempted.
 
 **What this smoke test does not cover.** It proves the pods become Ready and
 `/` answers 200 through the Service. It does not test behaviour under load,
