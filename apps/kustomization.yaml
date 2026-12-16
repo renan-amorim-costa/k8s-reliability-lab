@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - web-deployment.yaml
   - web-service.yaml
+  - web-basic-auth.sealed.yaml   # encrypted for this cluster only (scenario 015)
 configMapGenerator:
   - name: web-nginx
     files:

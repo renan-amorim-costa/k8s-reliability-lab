@@ -63,9 +63,15 @@ spec:
             - name: nginx-conf   # server config from the ConfigMap, not the image
               mountPath: /etc/nginx/conf.d
               readOnly: true
+            - name: basic-auth   # password file for /private/ (scenario 015)
+              mountPath: /etc/nginx/auth
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
         - name: nginx-conf
           configMap:
             name: web-nginx
+        - name: basic-auth       # created in the cluster from apps/web-basic-auth.sealed.yaml
+          secret:
+            secretName: web-basic-auth

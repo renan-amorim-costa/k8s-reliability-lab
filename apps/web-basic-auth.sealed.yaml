@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: web-basic-auth
+  namespace: default
+spec:
+  encryptedData:
+    htpasswd: AgB+eKubBS/j77uXFaWs+b1NAMzrhf8nhyQGYosM3D6jFasfUPqwwJrDyPnL3hoNsosvth5uMQHTOKEvXP3jlIAJKrjjc3yjaOd+SsY8SN5BwmlN/DhDX+sIo066cQzMrDB+O9UpPfwcgxHSshBdcDH1yluZsz4Wda3ZMQiGfPB0jXpr+07kMwoMIokc0BKpGbQhRJN/vJhcU0LW83aRbP4anCKrTHIrDV4OBZjqUb9Zp4vNITpy9NRy46m8R61vOUAd4C9H7QoXrKAlz/fiHx3ufUTPAoMybugWRnYvJPEIV8tVFVHpbRFwjuJjU0U29rt27lonX6shxzpNOUyvT6vvqW//Ju/4AXYFwRcx0K6R/fy/wIeGiioetnBo0CJ/H2Btst2w/nEVKYp1yyhAMEnT210kEEkzmIZKQeqf7ac6v6i71mIoT7pKIGc0fAkeCgYu2FvjAQ4pibj9GkE6gKm6hrFW+0YTXYVGqEBFsdehUzwopfi03hN++I9HUWvgznSqYU/C2bH4Rb3zTptdJy+cGZnYncA64AWoacrfPoGWOtd3a3vt7kEAbswIg1sZeNYoX2fAb+TjMMhkJ15vkUAnxRSlmeyc6IQMZvipZ3gqOr+5GpIocAfmyma5FcNpupyEVDAJnXJINmu42Bub5XJW+roJq6KfIY2SEnq6rpP6MQaDy5raKxzqtabHS9qQZv2nKuJS7AWvVFkczdxLPpXsfYpyolSyaiWQnX2uU2fi7gV+rg6/jOpj9qo=
+  template:
+    metadata:
+      name: web-basic-auth
+      namespace: default
