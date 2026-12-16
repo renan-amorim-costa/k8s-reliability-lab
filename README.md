@@ -78,6 +78,10 @@ pods, selected by label, never by IP.
 self-heal: whatever is in `apps/` on `main` is what runs. Scenarios 004 and 005
 measure both directions.
 
+`.github/workflows/smoke.yml` - on every pull request, builds the image, creates
+a throwaway three-node kind cluster in CI, deploys `apps/`, waits for the
+rollout and calls the Service from inside the cluster. Scenario 008.
+
 `.github/workflows/security.yml` - secret scan (gitleaks), manifest scan
 (Trivy config), then the image: build, a guard that the running config does
 not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
@@ -101,7 +105,9 @@ and the scripts that break it on purpose. Scenario 006.
 | 006 | A message that can never succeed - does it block the queue? | one consumer spinning forever (38,509 redeliveries) | `basic.reject` + delivery limit + dead-letter exchange | n/a |
 | 007 | The security gate blocks the official image | none in the cluster | upgrade, rebuild, expiring risk acceptance with a guard | n/a |
 
-7 scenarios documented, all 7 measured.
+| 008 | The pipeline is green on a broken release - make it catch one | none, caught before the merge | smoke test on a throwaway kind cluster in CI | red in 3 min 9 s |
+
+8 scenarios documented, all 8 measured.
 
 <!-- END:scenarios -->
 
@@ -133,6 +139,12 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**Test that it works, not only what it is made of.** The security pipeline
+passed a release whose readiness probe pointed at a 404 (scenario 005). A smoke
+job that deploys to a throwaway kind cluster in CI and waits for the rollout
+failed the same change on a pull request in 3 min 9 s, and printed the 404
+from the probe in its own log (scenario 008).
 
 **Git is polled, the cluster is watched.** Argo CD undid a manual
 `kubectl scale` in under a second (scenario 004) - and still the two pods it
@@ -239,7 +251,9 @@ before it ever becomes an incident.
 - [x] messaging: dead-letter exchange and bounded retries, measured (006)
 - [ ] zero-downtime strategies with automatic rollback
 - [ ] generated documentation enforced by CI
-- [ ] CI that spins a real cluster, injects the failure and measures recovery
+- [x] CI that spins a real cluster and refuses a release that never becomes Ready (008)
+- [ ] smoke as a required status check (branch protection)
+- [ ] CI that injects the failure and measures recovery
 
 ## Cost
 
