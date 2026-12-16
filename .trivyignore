@@ -1,0 +1,26 @@
+# Risk accepted for the web image, reviewed 2026-12-16 by Renan Amorim Costa.
+#
+# All six are in nginx itself (1.30.6-r1, fixed in 1.30.7-r0). The rebuild in
+# image/Dockerfile cannot pick up the fix: the nginx package comes from the
+# nginx.org repository, which the upstream image removes after installing it.
+# The fix arrives with the next nginx-unprivileged release.
+#
+# Each one needs a feature this deployment does not enable. That is checked on
+# every build by the "exception guard" step in .github/workflows/security.yml:
+# if the config ever turns one of these features on, the build fails and the
+# exception stops being valid.
+#
+# The expiry makes the gate fail again on that date, so the exception cannot
+# outlive its review.
+
+# mail proxy module - no mail block in the config
+CVE-2026-113425 exp:2027-01-31
+# HTTP/3 (QUIC) - not enabled, plain HTTP/1.1 on 8080
+CVE-2026-121810 exp:2027-01-31
+# HTTP/2 - not enabled
+CVE-2026-123007 exp:2027-01-31
+CVE-2026-123633 exp:2027-01-31
+# TLS - the pod serves plain HTTP; TLS would terminate at the ingress
+CVE-2026-118899 exp:2027-01-31
+# resolver - no resolver directive in the config
+CVE-2026-123634 exp:2027-01-31
