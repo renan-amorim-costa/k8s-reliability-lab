@@ -18,7 +18,7 @@ reliably as it followed the bad change, and do users notice anything in between?
 
 ```powershell
 # the bad change, through Git like any other
-(Get-Content apps/web-deployment.yaml) -replace 'nginx-unprivileged:1.30.6-alpine3.24','nginx-unprivileged:9.99-does-not-exist' | Set-Content apps/web-deployment.yaml
+(Get-Content apps/web-deployment.yaml) -replace 'k8s-reliability-lab-web:1.30.6-patch1','k8s-reliability-lab-web:9.99-does-not-exist' | Set-Content apps/web-deployment.yaml
 git commit -am "Bad release on purpose: image tag that does not exist"
 git push
 kubectl -n argocd get application web -w        # Synced, then Progressing/Degraded
