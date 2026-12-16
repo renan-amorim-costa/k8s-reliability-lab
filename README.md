@@ -57,17 +57,34 @@ Kubernetes IN Docker.
 ```
 cluster/      kind cluster definition
 apps/         Kubernetes manifests
+image/        the Dockerfile the pipeline builds, scans and publishes
+gitops/       Argo CD Application that keeps apps/ in sync with main
+messaging/    RabbitMQ 4 in Docker Compose + Node.js producer, consumer, depth alert
 scenarios/    one file per failure scenario - the source of truth
-gitops/       Argo CD applications (empty until the GitOps stage)
-docs/         how this was built, runbook, architecture
-tools/        documentation generator
+docs/         how this was built
+.github/      security pipeline
 ```
 
-`apps/web-deployment.yaml` - three replicas of nginx, image tag pinned, labels
-matching the selector.
+`apps/web-deployment.yaml` - three replicas of a non-root nginx image built in
+this repository, with the health contract: startup, readiness and liveness
+probes, a memory limit, a read-only root filesystem and every Linux capability
+dropped. Rolling updates never take a ready pod away before its replacement is
+ready (`maxUnavailable: 0`).
 
 `apps/web-service.yaml` - a stable name and address in front of those three
 pods, selected by label, never by IP.
+
+`gitops/web-app.yaml` - an Argo CD Application with automated sync, prune and
+self-heal: whatever is in `apps/` on `main` is what runs.
+
+`.github/workflows/security.yml` - secret scan (gitleaks), manifest scan
+(Trivy config), then the image: build, a guard that the running config does
+not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
+(CycloneDX, Syft) and, on `main` only, push to GHCR. Scenario 007 is the story
+of getting that gate to green.
+
+`messaging/` - a work queue with a dead-letter exchange and a delivery limit,
+and the scripts that break it on purpose. Scenario 006.
 
 ## Failure scenarios
 
@@ -77,14 +94,19 @@ pods, selected by label, never by IP.
 |---|---|---|---|---|
 | 001 | Pod deleted by hand | one of three replicas | replicaset-controller + scheduler + kubelet | under 1s warm, 6-8s cold |
 | 002 | Does the Service notice a pod that died? | one third of the traffic | endpoints controller | 1s warm |
+| 003 | A release that starts but cannot serve - does it take traffic? | one release; zero user impact | readiness probe + `maxUnavailable: 0`, then `rollout undo` | 0.3s (undo) |
+| 004 | Someone scales the deployment by hand - who notices? | two thirds of the capacity | Argo CD self-heal | to measure |
+| 005 | A bad image tag reaches main - roll back through Git | one release | `git revert` + Argo CD sync | to measure |
+| 006 | A message that can never succeed - does it block the queue? | one consumer spinning forever (38,509 redeliveries) | `basic.reject` + delivery limit + dead-letter exchange | n/a |
+| 007 | The security gate blocks the official image | none in the cluster | upgrade, rebuild, expiring risk acceptance with a guard | n/a |
 
-2 scenarios documented, 2 with measured recovery.
+7 scenarios documented, 5 measured, 2 to measure.
 
 <!-- END:scenarios -->
 
 Each scenario lives in its own file under `scenarios/`, with the blast radius,
 how it was detected, who recovered it and how long that took. The table above is
-generated from those files.
+kept in step with those files by hand for now; generating it is on the roadmap.
 
 ## Design decisions
 
@@ -101,12 +123,29 @@ ReplicaSet hash - deterministic, so a rollout happens when *we* change
 something, not when upstream does. And alpine is 26 MB against 63 MB for the
 default image, which the kubelet reports in the pull event: 60% less to pull on
 every node.
+*Update:* the deployment now runs an image built here from
+`nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (non-root, port 8080), still
+pinned by tag - scenario 007 explains why.
 
 **Local cluster, not managed.** EKS would cost money per hour and add IAM to
 every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**A retry limit you have not watched fire is a hope, not a control.** The
+queue had a dead-letter exchange and `x-delivery-limit: 3` and looked right on
+paper. On RabbitMQ 4.4.2 two failing messages were redelivered 38,509 times,
+because the consumer returned them with `basic.nack`, which RabbitMQ 4.3+ no
+longer counts as a failed delivery. Switching to `basic.reject` made the limit
+fire after four tries. Scenario 006 has both runs.
+
+**A gate that blocks the official image is the gate working.** The upstream
+nginx image failed the HIGH/CRITICAL scan on the first run. Getting to green
+took a base upgrade, a rebuild with the distribution's fixes and an explicit,
+expiring acceptance for six CVEs in features this server does not use - with a
+pipeline check that fails if someone turns one of those features on. Scenario
+007.
 
 **A Service watches, it does not remember.** Deleting one of three pods
 dropped its address from the endpoint list immediately, and a few seconds later
@@ -181,11 +220,13 @@ before it ever becomes an incident.
 - [x] Service and internal DNS
 - [ ] Ingress
 - [ ] ConfigMap and Secret
-- [ ] probes and resource requests - the health contract
-- [ ] rolling update and rollback
+- [x] probes and resource requests - the health contract
+- [x] rolling update and rollback
 - [ ] storage
 - [ ] troubleshooting runbook
-- [ ] Argo CD and GitOps reconciliation
+- [ ] Argo CD and GitOps reconciliation (Application written; scenarios 004-005 to measure)
+- [x] security pipeline: secret scan, manifest scan, image gate, SBOM, GHCR
+- [x] messaging: dead-letter exchange and bounded retries, measured (006)
 - [ ] zero-downtime strategies with automatic rollback
 - [ ] generated documentation enforced by CI
 - [ ] CI that spins a real cluster, injects the failure and measures recovery
