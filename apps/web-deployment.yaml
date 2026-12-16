@@ -39,7 +39,7 @@ spec:
             periodSeconds: 2
             failureThreshold: 15
           readinessProbe:        # out of the Service while it cannot serve
-            httpGet: { path: /, port: http }
+            httpGet: { path: /does-not-exist, port: http }
             periodSeconds: 5
             failureThreshold: 2
           livenessProbe:         # restart only when the process itself is stuck
