@@ -57,7 +57,10 @@ Kubernetes IN Docker.
 ```
 cluster/      kind cluster definition
 apps/         Kubernetes manifests
-image/        the Dockerfile the pipeline builds, scans and publishes
+image/        the Dockerfile the pipeline builds, scans and publishes; image/TAG names it
+scripts/      checks shared by GitHub Actions and Jenkins (pinned digest, exception guard)
+jenkins/      Jenkins controller as code (JCasC + Job DSL) and a Groovy shared library
+Jenkinsfile   the security gates as a Jenkins pipeline
 gitops/       Argo CD Application that keeps apps/ in sync with main
 messaging/    RabbitMQ 4 in Docker Compose + Node.js producer, consumer, depth alert
 scenarios/    one file per failure scenario - the source of truth
@@ -87,6 +90,18 @@ rollout and calls the Service from inside the cluster. Scenario 008.
 not use the features behind accepted CVEs, Trivy gate on HIGH/CRITICAL, SBOM
 (CycloneDX, Syft) and, on `main` only, push to GHCR. Scenario 007 is the story
 of getting that gate to green.
+
+`Jenkinsfile` + `jenkins/` - the same gates as the security workflow, on
+Jenkins: secrets (gitleaks), manifests (Trivy config), pinned digest, build,
+exception guard, image gate (Trivy, `.trivyignore`), CycloneDX SBOM archived
+as a build artifact. The steps are a Groovy shared library
+(`jenkins/shared-library/vars`: `gitleaksScan`, `trivyGate`, `cyclonedxSbom`)
+that Jenkins loads from this repository. The controller itself is code: plugins,
+security, the library and the job come from `jenkins/casc.yaml`, so
+`docker compose up` in `jenkins/` gives a configured Jenkins with no clicks.
+Tools run as containers against a `docker:dind` daemon, so the agent only needs
+the docker CLI. Lab shortcuts, stated: builds run on the controller and dind is
+privileged.
 
 `messaging/` - a work queue with a dead-letter exchange and a delivery limit,
 and the scripts that break it on purpose. Scenario 006.

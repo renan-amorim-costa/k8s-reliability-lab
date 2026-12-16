@@ -1,0 +1,48 @@
+# Jenkins Configuration as Code. The admin password comes from the environment
+# (docker compose refuses to start without it), never from this file.
+jenkins:
+  systemMessage: "k8s-reliability-lab - configured by JCasC, changes made in the UI are lost on restart"
+  numExecutors: 2            # lab: builds on the controller; in production they run on agents
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: http://localhost:8081/
+  globalLibraries:
+    libraries:
+      - name: lab-lib
+        defaultVersion: main
+        implicit: false
+        allowVersionOverride: true
+        retriever:
+          modernSCM:
+            libraryPath: jenkins/shared-library/
+            scm:
+              git:
+                remote: https://github.com/renan-amorim-costa/k8s-reliability-lab.git
+
+jobs:
+  - script: >
+      pipelineJob('k8s-reliability-lab') {
+        description('Jenkinsfile from main: secrets, manifests, pinned digest, build, exception guard, image gate, SBOM')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/renan-amorim-costa/k8s-reliability-lab.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

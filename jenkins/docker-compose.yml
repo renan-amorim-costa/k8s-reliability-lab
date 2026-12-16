@@ -1,0 +1,43 @@
+# Jenkins controller + a Docker daemon for the builds (the layout of the
+# official Jenkins Docker tutorial). Lab only: dind runs privileged.
+#   $env:JENKINS_ADMIN_PASSWORD = '<choose one>'
+#   docker compose up -d --build
+#   http://localhost:8081  (admin / the password above)
+services:
+  docker:
+    image: docker:29.10.2-dind
+    container_name: lab-jenkins-docker
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - docker-certs:/certs/client
+      # same path as in the controller, so `docker run -v $WORKSPACE:...`
+      # finds the workspace on the daemon's side too
+      - jenkins-home:/var/jenkins_home
+    networks:
+      jenkins:
+        aliases: [docker]
+
+  jenkins:
+    build: .
+    container_name: lab-jenkins
+    depends_on: [docker]
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD first}
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+    ports:
+      - "8081:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - docker-certs:/certs/client:ro
+    networks: [jenkins]
+
+volumes:
+  jenkins-home:
+  docker-certs:
+
+networks:
+  jenkins:

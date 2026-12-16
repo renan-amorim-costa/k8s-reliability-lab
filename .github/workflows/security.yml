@@ -47,13 +47,7 @@ jobs:
       - name: build
         run: docker build -t "$IMAGE" image/
       - name: exception guard - the features the accepted CVEs need stay off
-        run: |
-          config=$(docker run --rm "$IMAGE" nginx -T 2>/dev/null | grep -v '^[[:space:]]*#')
-          if echo "$config" | grep -nE '\<(http2|http3|quic)\>|ssl_certificate|listen[^;]*ssl|^[[:space:]]*mail[[:space:]]*\{|^[[:space:]]*resolver[[:space:]]'; then
-            echo "::error::a feature covered by .trivyignore is enabled - the risk acceptance no longer holds"
-            exit 1
-          fi
-          echo "none of mail, HTTP/2, HTTP/3, TLS or resolver is enabled"
+        run: bash scripts/exception-guard.sh "$IMAGE"
       - name: scan the built image (gate)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
