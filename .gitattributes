@@ -1,0 +1,5 @@
+# Check out with LF on every OS. On Windows (core.autocrlf=true) the working
+# copy had CRLF, and Semgrep could not parse jenkins/Dockerfile with CRLF: it
+# reported a false "last user is root" there, and nothing in CI, where the same
+# file is LF. The scan on a laptop must read the bytes CI reads (scenario 011).
+* text=auto eol=lf

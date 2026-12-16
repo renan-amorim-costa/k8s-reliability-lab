@@ -8,14 +8,19 @@ on:
 permissions:
   contents: read
 
+# Every action is pinned by commit SHA, the version in a comment. A tag can be
+# moved to other code after review (tj-actions/changed-files, CVE-2025-30066);
+# a SHA cannot. Same idea as the image digest in scenario 009. Semgrep flagged
+# the tags on its first run (scenario 011).
+
 jobs:
   secrets:
     name: secret scanning (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }   # whole history: a secret removed later still leaked
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -23,8 +28,8 @@ jobs:
     name: manifest misconfiguration (trivy config)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: aquasecurity/trivy-action@v0.36.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: config
           scan-ref: apps
@@ -35,7 +40,7 @@ jobs:
     name: code and dependencies (semgrep, trivy fs)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # SAST. The image is pinned by digest (scenario 009); the rules are not:
       # p/default comes from the Semgrep registry at run time, so a new rule can
@@ -62,7 +67,7 @@ jobs:
 
       # SCA: known CVEs in the dependencies the repository declares (lock files)
       - name: dependencies (trivy fs)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -78,7 +83,7 @@ jobs:
       contents: read
       packages: write          # push to ghcr.io with the workflow's own token, no stored secret
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }   # the publish step compares this push with the previous one
       # image/TAG names what this directory builds; the manifest says which
       # published digest runs (scenario 009)
@@ -89,7 +94,7 @@ jobs:
       - name: exception guard - the features the accepted CVEs need stay off
         run: bash scripts/exception-guard.sh "$IMAGE"
       - name: scan the built image (gate)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: ${{ env.IMAGE }}
@@ -97,7 +102,7 @@ jobs:
           ignore-unfixed: true      # gate only on what has a fix available
           trivyignores: .trivyignore  # accepted risks, each with a reason and an expiry
           exit-code: "1"
-      - uses: anchore/sbom-action@v0.24.4
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ env.IMAGE }}
           format: cyclonedx-json
@@ -122,7 +127,7 @@ jobs:
             echo "PUBLISH=true" >> "$GITHUB_ENV"
           fi
       - if: env.PUBLISH == 'true'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

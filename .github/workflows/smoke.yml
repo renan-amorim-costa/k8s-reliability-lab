@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # the manifest must pin a digest, and it must be the digest the registry
       # has for that tag: what is tested here is byte for byte what runs
@@ -28,7 +28,7 @@ jobs:
         run: bash scripts/check-pin.sh
 
       - name: cluster (same definition as the lab, 3 nodes)
-        uses: helm/kind-action@v1.15.2
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           version: v0.33.0
           config: cluster/kind-cluster.yaml
