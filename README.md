@@ -68,6 +68,7 @@ jenkins/      Jenkins controller as code (JCasC + Job DSL) and a Groovy shared l
 Jenkinsfile   the security gates as a Jenkins pipeline
 gitops/       Argo CD Application that keeps apps/ in sync with main
 messaging/    RabbitMQ 4 in Docker Compose + Node.js producer, consumer, depth alert
+storage/      PostgreSQL on a persistent volume, and the client that checks what it lost
 scenarios/    one file per failure scenario - the source of truth
 docs/         how this was built
 .github/      security pipeline
@@ -95,7 +96,8 @@ pins the digest the registry has, creates a throwaway three-node kind cluster
 in CI, deploys `apps/` (pulling the image by that digest), waits for the
 rollout and calls the Service from inside the cluster, then checks that
 `/private/` answers 401 without the password and 200 with a test one: the
-behaviour, not only the syntax. Scenarios 008, 009 and 015.
+behaviour, not only the syntax. Last, it rolls every pod under traffic and
+fails if a single request is lost. Scenarios 008, 009, 015 and 016.
 
 `.github/workflows/security.yml` - secret scan (gitleaks 8.30.1, the same
 version as Jenkins, with one measured exception in `.gitleaks.toml`), manifest scan
@@ -123,6 +125,9 @@ fix for the nested containers).
 `messaging/` - a work queue with a dead-letter exchange and a delivery limit,
 and the scripts that break it on purpose. Scenario 006.
 
+`storage/` - one PostgreSQL in a StatefulSet with a persistent volume, and a
+client that records which writes were confirmed. Scenario 017.
+
 ## Failure scenarios
 
 <!-- BEGIN:scenarios -->
@@ -145,8 +150,10 @@ and the scripts that break it on purpose. Scenario 006.
 | 013 | A rolling update with maxUnavailable 0 still drops requests | 1 to 3 requests per rollout | 5 s preStop sleep | 4 of 4 rollouts lost requests before, 0 of 3 after |
 | 014 | A Secret is stored in plain text - and once encrypted, the key can take the API down | every Secret, Argo CD's included | encryption at rest in the cluster definition, key outside Git, every Secret rewritten | 5 of 6 in plain text before, 0 after; API unready until the bad object was removed |
 | 015 | A Secret through GitOps - the value stays out of Git, and the controller's key becomes the one to lose | every Secret delivered through Git | Sealed Secrets; key backup outside Git; CI tests that `/private/` asks for the password | Secret back 2 s after the key was restored, stuck rollout done in 76 s |
+| 016 | CI injects the failure - and one of its two checks could never catch it | none, caught before the merge | smoke rolls every pod under traffic and fails on one lost request; the check that caught nothing was removed | 5 of 5 runs red without the preStop, in 3 min to 3 min 20 s |
+| 017 | The database pod dies - which writes survive, and what a volume does not protect | every confirmed write, with no volume; the database, for as long as its node is away | StatefulSet + PersistentVolumeClaim; a backup when the volume itself is gone | 0 confirmed writes lost in 6 pod and process kills; restore from backup in 7 s, 258 rows short |
 
-15 scenarios documented, all 15 measured.
+17 scenarios documented, all 17 measured.
 
 <!-- END:scenarios -->
 
@@ -186,6 +193,18 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**A volume survives the pod, not the node and not its own deletion.** With no
+volume, 135 confirmed writes vanished and the new pod still said Ready. With
+one, six kills lost nothing. But with its node out, the database waited for
+that node and nothing else, and when the volume was deleted, the backup was
+258 rows behind. Scenario 017.
+
+**Break it on purpose, more than once, to know that a check works.** CI got
+two failure injections to protect the zero-downtime rollout. With the fix
+removed, one was red five times out of five. The other was green five times
+out of five with the defect in, so it was deleted. On `main` the two had
+looked equally good. Scenario 016.
 
 **Valid syntax is not correct behaviour.** A password page answered 200 with no
 password at all - nginx ran `return` before the password check - and the
@@ -335,7 +354,7 @@ before it ever becomes an incident.
 - [x] a Secret delivered through GitOps without its value in Git: Sealed Secrets, key loss and restore measured (015)
 - [x] probes and resource requests - the health contract
 - [x] rolling update and rollback
-- [ ] storage
+- [x] storage: confirmed writes survive a dead pod; limits with a lost node and a lost volume measured (017)
 - [ ] troubleshooting runbook
 - [x] Argo CD and GitOps reconciliation - drift undone in under 1s, revert applied in 5.5 min (004, 005)
 - [ ] GitHub webhook so a revert does not wait for the poll
@@ -349,7 +368,7 @@ before it ever becomes an incident.
 - [x] image pinned by digest, each tag published once (009)
 - [x] the same gates on Jenkins: Jenkinsfile, Groovy shared library, controller as code (010)
 - [x] SAST (Semgrep) and SCA (Trivy filesystem), every action pinned by commit SHA (011)
-- [ ] CI that injects the failure and measures recovery
+- [x] CI that injects the failure and counts lost requests, proven red 5 of 5 with the defect in (016)
 
 ## Cost
 

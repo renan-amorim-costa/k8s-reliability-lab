@@ -1,4 +1,4 @@
-// trivyGate(mode: 'config', target: 'apps')       - manifest misconfiguration
+// trivyGate(mode: 'config', target: '.')          - manifest misconfiguration
 // trivyGate(mode: 'image',  target: 'image.tar')  - a saved image (docker save)
 // Fails the build on HIGH or CRITICAL. In image mode it applies .trivyignore,
 // where every accepted risk carries a reason and an expiry date (scenario 007).

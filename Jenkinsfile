@@ -19,7 +19,7 @@ pipeline {
             steps { gitleaksScan() }
         }
         stage('Manifests') {
-            steps { trivyGate(mode: 'config', target: 'apps') }
+            steps { trivyGate(mode: 'config', target: '.') }
         }
         stage('Pinned digest') {
             steps { sh 'bash scripts/check-pin.sh' }

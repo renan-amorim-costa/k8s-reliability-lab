@@ -1,0 +1,40 @@
+# The client for scenario 017: one insert at a time, and a log line for each
+# one saying whether the database confirmed it. A row that was confirmed and is
+# not in the table afterwards is data loss.
+apiVersion: v1
+kind: Pod
+metadata: { name: writer, namespace: lab-storage }
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: writer
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 50m, memory: 32Mi }
+        limits: { memory: 64Mi }
+      image: postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+      env:
+        - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: db-auth, key: password } } }
+        - { name: PGCONNECT_TIMEOUT, value: "2" }
+      command: [bash, -c]
+      args:
+        - |
+          P="psql -h db -U postgres -qAt"
+          until $P -c 'create table if not exists t(n int primary key, at timestamptz default now())'; do sleep 0.5; done
+          echo table-ready
+          n=$($P -c 'select coalesce(max(n),0) from t')
+          while true; do
+            n=$((n+1))
+            if timeout 4 $P -c "insert into t(n) values($n)" >/dev/null 2>&1; then r=ACK; else r=FAIL; fi
+            printf '%(%H:%M:%S)T %s %s\n' -1 "$n" "$r"
+            sleep 0.05
+          done

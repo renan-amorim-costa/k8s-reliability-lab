@@ -12,7 +12,8 @@
 # path a real client takes: one request every 0.2 s, 2 s timeout each.
 # Prints every failed request and a one-line summary. Exit 1 if any request
 # failed, or if too few were sent to mean anything. The smoke workflow runs
-# restart and kill on every pull request (scenario 016).
+# restart on every pull request; kill is for measuring by hand, because it
+# misses a missing preStop most of the time (scenario 016).
 set -euo pipefail
 
 mode="${1:-restart}"
@@ -23,7 +24,9 @@ trap 'rm -f "$log"' EXIT
 
 case "$mode" in restart|kill|wait) ;; *) echo "unknown mode: $mode" >&2; exit 2 ;; esac
 
-if ! kubectl get pod probe >/dev/null 2>&1; then
+# a probe pod left over from an earlier run may have ended: it cannot be reused
+if [ "$(kubectl get pod probe -o jsonpath='{.status.phase}' 2>/dev/null || true)" != Running ]; then
+  kubectl delete pod probe --ignore-not-found >/dev/null
   kubectl run probe --image="$probe_image" --restart=Never --command -- sleep infinity >/dev/null
   kubectl wait --for=condition=Ready pod/probe --timeout=60s >/dev/null
 fi
