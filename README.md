@@ -62,13 +62,15 @@ apps/         Kubernetes manifests (Kustomize), secrets only as SealedSecrets
 platform/     cluster add-ons: the Sealed Secrets controller, pinned by digest
 image/        the Dockerfile the pipeline builds, scans and publishes; image/TAG names it
 scripts/      checks shared by GitHub Actions and Jenkins (pinned digest, exception guard),
-              measure-rollout.sh, which counts failed requests during a rollout, and
+              measure-rollout.sh, which counts failed requests during a rollout,
+              measure-gateway.sh, which counts who answered through the Gateway, and
               scenario-table.py, which builds the table below from scenarios/
 jenkins/      Jenkins controller as code (JCasC + Job DSL) and a Groovy shared library
 Jenkinsfile   the security gates as a Jenkins pipeline
 gitops/       Argo CD Application that keeps apps/ in sync with main
 messaging/    RabbitMQ 4 in Docker Compose + Node.js producer, consumer, depth alert
 storage/      PostgreSQL on a persistent volume, and the client that checks what it lost
+gateway/      Gateway API route served by Envoy Gateway, with a canary split by weight
 scenarios/    one file per failure scenario - the source of truth
 docs/         how this was built
 .github/      security pipeline
@@ -128,6 +130,11 @@ and the scripts that break it on purpose. Scenario 006.
 `storage/` - one PostgreSQL in a StatefulSet with a persistent volume, and a
 client that records which writes were confirmed. Scenario 017.
 
+`gateway/` - the way in for traffic. Gateway API, served by Envoy Gateway
+v1.10.1, instead of an Ingress: the ingress-nginx project was retired. An
+HTTPRoute splits requests between `web` and a one-pod canary by weight, and the
+canary ships with a second config that breaks it on purpose. Scenario 018.
+
 ## Failure scenarios
 
 <!-- BEGIN:scenarios -->
@@ -152,8 +159,9 @@ client that records which writes were confirmed. Scenario 017.
 | 015 | A Secret through GitOps - the value stays out of Git, and the controller's key becomes the one to lose | every Secret delivered through Git | Sealed Secrets; key backup outside Git; CI tests that `/private/` asks for the password | Secret back 2 s after the key was restored, stuck rollout done in 76 s |
 | 016 | CI injects the failure - and one of its two checks could never catch it | none, caught before the merge | smoke rolls every pod under traffic and fails on one lost request; the check that caught nothing was removed | 5 of 5 runs red without the preStop, in 3 min to 3 min 20 s |
 | 017 | The database pod dies - which writes survive, and what a volume does not protect | every confirmed write, with no volume; the database, for as long as its node is away | StatefulSet + PersistentVolumeClaim; a backup when the volume itself is gone | 0 confirmed writes lost in 6 pod and process kills; restore from backup in 7 s, 258 rows short |
+| 018 | A canary takes 10% of the traffic - and a broken one fails 10% of the users while Kubernetes says it is fine | a canary release that answered 500 on every page while its pod stayed Ready; a misspelled backend name | a person setting the canary's weight to 0 on the HTTPRoute; nothing in Kubernetes raised an alarm | about 10% of requests failed (97 to 106 of 1,000); a weight change reached Envoy in 0.15 s |
 
-17 scenarios documented, all 17 measured.
+18 scenarios documented, all 18 measured.
 
 <!-- END:scenarios -->
 
@@ -193,6 +201,12 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**Ready means the probe passed, not that users are served.** A canary that
+answered 500 on every page stayed Ready, the rollout said `successfully rolled
+out`, and the route said `Accepted`. At weight 10 it failed 97 to 106 of every
+1,000 requests, and nothing in Kubernetes raised an alarm. Moving the weight
+back took 0.15 s; noticing was the slow part. Scenario 018.
 
 **A volume survives the pod, not the node and not its own deletion.** With no
 volume, 135 confirmed writes vanished and the new pod still said Ready. With
@@ -348,7 +362,7 @@ before it ever becomes an incident.
 
 - [x] three-node cluster, to watch the scheduler actually choose
 - [x] Service and internal DNS
-- [ ] Ingress
+- [x] traffic in through Gateway API (Envoy Gateway; the Ingress controller was retired), split by weight and measured (018)
 - [x] ConfigMap: config as part of the release, hashed name (012)
 - [x] Secret: encrypted at rest, key outside Git, a wrong key measured (014)
 - [x] a Secret delivered through GitOps without its value in Git: Sealed Secrets, key loss and restore measured (015)

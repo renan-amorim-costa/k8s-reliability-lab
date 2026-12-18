@@ -1,0 +1,52 @@
+# Scenario 018: the web Service behind a Gateway API route, served by Envoy
+# Gateway. This replaces the "Ingress" item of the roadmap: the ingress-nginx
+# project was retired and its repository archived in March 2026, and Gateway
+# API is where traffic splitting by weight is part of the standard.
+#
+# Install the controller first (pinned release, checksum checked):
+#   gh release download v1.10.1 -R envoyproxy/gateway -p install.yaml
+#   sha256sum install.yaml   # fee298f4b50aecf1e61a356ca89df7efa12b07e897ed1e1a86f57e9fbe0ffb70
+#   kubectl apply --server-side -f install.yaml
+#   kubectl wait -n envoy-gateway-system deploy/envoy-gateway --for=condition=Available --timeout=5m
+# then: kubectl apply -f gateway/gateway.yaml -f gateway/canary.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+# One listener on port 80. Envoy Gateway turns it into an Envoy Deployment
+# and a Service in envoy-gateway-system; on kind the Service gets no external
+# address, so the client is a pod inside the cluster (scripts/measure-gateway.sh).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: web
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces: { from: Same }
+---
+# Every request to the Gateway goes to web or to web-canary, by weight.
+# The weight is the share of requests, not of pods: web has 3 pods, the
+# canary 1, and a weight of 10 still sends it 10 of every 100 requests.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+spec:
+  parentRefs:
+    - name: web
+  rules:
+    - backendRefs:
+        - name: web
+          port: 80
+          weight: 100
+        - name: web-canary
+          port: 80
+          weight: 0          # no traffic until someone gives it a weight
