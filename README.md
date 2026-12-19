@@ -1,31 +1,126 @@
 # k8s-reliability-lab
 
-A Kubernetes lab built from the operations side: things are broken on purpose,
-the recovery is measured, and every scenario is written down with the evidence.
+**Things are broken here on purpose. The recovery is measured, and every failure
+is written down with its evidence.**
 
-The question this repository answers is not *"can you deploy on Kubernetes"*.
-It is **"do you know when it is broken, how it recovers on its own, and what to
-do when it does not"**.
+![Four looping scenes: a broken release rolled back by Argo Rollouts in 30 s, a manual change undone by Argo CD in 3.3 s, a pod that fails its health check and gets no traffic, and a message set aside after four tries](docs/failures.svg)
 
-If you would rather read the reasoning than the result,
-[docs/how-this-was-built.md](docs/how-this-was-built.md) records the order
-things were built in, the question each stage answers, and the measurements
-that turned out to be wrong.
+The evidence for each one:
+[broken release](scenarios/019-a-broken-canary-rolls-itself-back.md) ·
+[change by hand](scenarios/004-manual-drift-undone-by-argocd.md) ·
+[cannot serve](scenarios/003-bad-release-blocked-by-readiness.md) ·
+[message that never succeeds](scenarios/006-poison-message-dead-lettered.md)
 
-## Why this exists
+## Why I built this
 
-Most Kubernetes labs show an application going up. That is the easy half. The
-half that matters in production is what happens at 3am when a node dies, when a
-container is running but not working, or when someone changes the cluster by
-hand and nobody notices.
+Most Kubernetes examples show an application going up. That is the easy half.
+My work is keeping things running, so I wanted the other half: what happens
+when a release is bad, a pod dies, a key is lost, or someone changes the
+cluster by hand and nobody notices.
 
-So this lab is organised around failure instead of around deployment:
+I built this lab to put three practices together and see where each one stops
+working:
 
-- a service with a **health contract** - probes that tell *running* apart from *working*
-- a **catalogue of failures injected on purpose**, each with measured recovery
-- **GitOps** that undoes manual drift in front of you
-- **zero-downtime releases** with automatic rollback when the error rate rises
-- a **troubleshooting runbook** - what to look at, in which order
+- **Kubernetes:** what it recovers on its own, and what it only appears to
+- **SRE:** measure what the user gets, not what the dashboard says, and let
+  the error rate decide whether a release goes on
+- **GitOps:** Git says what should be running, and the cluster keeps itself
+  equal to it
+
+The question behind every scenario is the same: **do you know when it is
+broken, how does it recover, and what do you do when it does not?**
+
+**Short on time? Read these three:**
+
+1. [A broken canary rolls itself back](scenarios/019-a-broken-canary-rolls-itself-back.md), and the one line of query
+   that sends the same broken version to everyone
+2. [A rolling update with zero downtime on paper](scenarios/013-rolling-update-drops-requests.md) that lost
+   requests in four rollouts out of four
+3. [A CI check that could never fail](scenarios/016-ci-injects-the-failure.md), found by breaking things
+   more than once
+
+When something is wrong and there is no time to read:
+[the troubleshooting runbook](docs/runbook.md).
+
+## How it fits together
+
+![Architecture: a change goes from Git through CI to Argo CD and the cluster; users reach the pods through a Gateway that splits traffic between a stable version and a canary; Prometheus measures the canary and Argo Rollouts decides](docs/architecture.svg)
+
+Open a piece to see how it was broken:
+
+<details>
+<summary><b>1. Git and CI: what a change has to pass</b></summary>
+
+Two checks run at the same time on every pull request: security gates, and a
+smoke test that deploys the change to a real cluster.
+
+- [The image gate blocks the official image](scenarios/007-image-gate-blocked-the-upstream-image.md) (007)
+- [The pipeline was green on a broken release](scenarios/008-pipeline-catches-the-bad-release.md) (008)
+- [One tag, ten different images](scenarios/009-one-tag-ten-images.md) (009)
+- [The code gate's first finding was the pipeline itself](scenarios/011-code-gate-flags-the-pipeline-itself.md) (011)
+- [CI injects the failure, and one of its checks could never catch it](scenarios/016-ci-injects-the-failure.md) (016)
+
+</details>
+
+<details>
+<summary><b>2. Argo CD: Git says what runs</b></summary>
+
+Whatever is in `apps/` on `main` is what runs. Changes by hand are undone.
+
+- [Someone scales the deployment by hand](scenarios/004-manual-drift-undone-by-argocd.md) (004)
+- [A bad release is rolled back through Git](scenarios/005-bad-commit-reverted-in-git.md) (005)
+- [A config change reached every pod, and nginx kept serving the old one](scenarios/012-config-change-never-reached-nginx.md) (012)
+
+</details>
+
+<details>
+<summary><b>3. Traffic: what the user gets</b></summary>
+
+Failed requests are counted at the client, not read from a status.
+
+- [A pod is deleted](scenarios/001-pod-deleted.md) (001)
+- [Does the Service notice a pod that died?](scenarios/002-service-endpoint-drift.md) (002)
+- [A release that starts but cannot serve](scenarios/003-bad-release-blocked-by-readiness.md) (003)
+- [A rolling update that still drops requests](scenarios/013-rolling-update-drops-requests.md) (013)
+- [A broken canary, and a cluster that says it is fine](scenarios/018-a-canary-takes-its-share-of-the-failures.md) (018)
+
+</details>
+
+<details>
+<summary><b>4 and 5. Prometheus and Argo Rollouts: the release decides for itself</b></summary>
+
+Each new version starts with 10% of the traffic. Its own error rate decides
+whether it goes on or goes back.
+
+- [A broken canary rolls itself back](scenarios/019-a-broken-canary-rolls-itself-back.md) (019)
+
+</details>
+
+<details>
+<summary><b>Data and secrets: what is lost, and what is only locked</b></summary>
+
+Secrets are encrypted in Git and in the cluster. The database was killed while
+it was being written to.
+
+- [A Secret stored in plain text](scenarios/014-secret-stored-in-plain-text.md) (014)
+- [A Secret through GitOps](scenarios/015-secret-through-gitops.md) (015)
+- [The database pod dies: which writes survive?](scenarios/017-the-data-outlives-the-pod.md) (017)
+
+</details>
+
+<details>
+<summary><b>Beside the cluster: RabbitMQ and Jenkins</b></summary>
+
+A work queue, and the same security gates on a Jenkins built from code.
+
+- [A message that can never succeed](scenarios/006-poison-message-dead-lettered.md) (006)
+- [A build that fails on a network nobody configured](scenarios/010-jenkins-build-fails-on-dns.md) (010)
+
+</details>
+
+[docs/how-this-was-built.md](docs/how-this-was-built.md) has the order things
+were built in, the question behind each stage, and the measurements that turned
+out to be wrong.
 
 ## Lab setup
 
@@ -45,6 +140,10 @@ kubectl apply -k platform/sealed-secrets   # opens the SealedSecrets in apps/ (s
 kubectl apply -k apps/
 ```
 
+The automatic rollback is installed apart, in this order: `gateway/`,
+`rollouts/controller.yaml`, `rollouts/prometheus.yaml`, `rollouts/front.yaml`.
+The first lines of each file have the commands.
+
 The cluster definition is versioned in `cluster/kind-cluster.yaml`: one control
 plane and two workers. Three nodes rather than one, because with a single node
 the scheduler has no decision to make - and because kind removes the control
@@ -63,7 +162,8 @@ platform/     cluster add-ons: the Sealed Secrets controller, pinned by digest
 image/        the Dockerfile the pipeline builds, scans and publishes; image/TAG names it
 scripts/      checks shared by GitHub Actions and Jenkins (pinned digest, exception guard),
               measure-rollout.sh, which counts failed requests during a rollout,
-              measure-gateway.sh, which counts who answered through the Gateway, and
+              measure-gateway.sh, which counts who answered through the Gateway,
+              measure-canary.sh, which releases a version and watches what happens, and
               scenario-table.py, which builds the table below from scenarios/
 jenkins/      Jenkins controller as code (JCasC + Job DSL) and a Groovy shared library
 Jenkinsfile   the security gates as a Jenkins pipeline
@@ -71,8 +171,9 @@ gitops/       Argo CD Application that keeps apps/ in sync with main
 messaging/    RabbitMQ 4 in Docker Compose + Node.js producer, consumer, depth alert
 storage/      PostgreSQL on a persistent volume, and the client that checks what it lost
 gateway/      Gateway API route served by Envoy Gateway, with a canary split by weight
+rollouts/     Argo Rollouts and Prometheus: a release that stops itself
 scenarios/    one file per failure scenario - the source of truth
-docs/         how this was built
+docs/         troubleshooting runbook, how this was built, the drawings
 .github/      security pipeline
 ```
 
@@ -135,6 +236,13 @@ v1.10.1, instead of an Ingress: the ingress-nginx project was retired. An
 HTTPRoute splits requests between `web` and a one-pod canary by weight, and the
 canary ships with a second config that breaks it on purpose. Scenario 018.
 
+`rollouts/` - the same canary with nobody watching. Argo Rollouts moves the
+weight in steps (10%, 50%, 100%) and asks Prometheus for the new version's
+error rate at each one; two bad answers and the weight goes back to 0.
+Prometheus reads only the Gateway's counters, the plugin that moves the weight
+is checked by checksum, and its role can touch one route. It is applied by
+hand, not by Argo CD, because both would write to the same route. Scenario 019.
+
 ## Failure scenarios
 
 <!-- BEGIN:scenarios -->
@@ -160,8 +268,9 @@ canary ships with a second config that breaks it on purpose. Scenario 018.
 | 016 | CI injects the failure - and one of its two checks could never catch it | none, caught before the merge | smoke rolls every pod under traffic and fails on one lost request; the check that caught nothing was removed | 5 of 5 runs red without the preStop, in 3 min to 3 min 20 s |
 | 017 | The database pod dies - which writes survive, and what a volume does not protect | every confirmed write, with no volume; the database, for as long as its node is away | StatefulSet + PersistentVolumeClaim; a backup when the volume itself is gone | 0 confirmed writes lost in 6 pod and process kills; restore from backup in 7 s, 258 rows short |
 | 018 | A canary takes 10% of the traffic - and a broken one fails 10% of the users while Kubernetes says it is fine | a canary release that answered 500 on every page while its pod stayed Ready; a misspelled backend name | a person setting the canary's weight to 0 on the HTTPRoute; nothing in Kubernetes raised an alarm | about 10% of requests failed (97 to 106 of 1,000); a weight change reached Envoy in 0.15 s |
+| 019 | A broken canary rolls itself back - and with one careless query the same release reaches everyone | 10% of the requests for 30 s; with a query that reads no data as 0, every request | Argo Rollouts, on the canary's error rate in Prometheus; nobody had to act | 5 of 5 broken releases rolled back in 30 to 32 s, 42 to 53 requests failed each; 4 of 4 good ones lost none |
 
-18 scenarios documented, all 18 measured.
+19 scenarios documented, all 19 measured.
 
 <!-- END:scenarios -->
 
@@ -201,6 +310,12 @@ every lesson. The reliability behaviour this lab is about - reconciliation,
 probes, eviction, rollback - is identical on kind.
 
 ## Lessons learned
+
+**"No data" is not "no errors".** The same broken version, released twice with
+no traffic: a query that kept "no data" apart stopped it in 62 s, and one that
+turned it into 0 sent it to 100% in two minutes, reporting success. The queue
+alert in this repository had the same defect: with its queues missing, it said
+OK. Scenario 019.
 
 **Ready means the probe passed, not that users are served.** A canary that
 answered 500 on every page stayed Ready, the rollout said `successfully rolled
@@ -369,13 +484,13 @@ before it ever becomes an incident.
 - [x] probes and resource requests - the health contract
 - [x] rolling update and rollback
 - [x] storage: confirmed writes survive a dead pod; limits with a lost node and a lost volume measured (017)
-- [ ] troubleshooting runbook
+- [x] troubleshooting runbook: from the symptom to the command, each entry from a failure measured here ([docs/runbook.md](docs/runbook.md))
 - [x] Argo CD and GitOps reconciliation - drift undone in under 1s, revert applied in 5.5 min (004, 005)
-- [ ] GitHub webhook so a revert does not wait for the poll
+- Not done, by decision: a GitHub webhook so a revert does not wait for the poll. It needs Argo CD reachable from the internet, and asking for a refresh by hand does the same in seconds (012)
 - [x] security pipeline: secret scan, manifest scan, image gate, SBOM, GHCR
 - [x] messaging: dead-letter exchange and bounded retries, measured (006)
 - [x] zero-downtime rolling update, measured at the client (013)
-- [ ] progressive delivery with automatic rollback on error rate
+- [x] progressive delivery with automatic rollback on error rate (019)
 - [x] scenario table generated from the scenario files and checked in CI
 - [x] CI that spins a real cluster and refuses a release that never becomes Ready (008)
 - [x] smoke and the security checks required to merge into `main` (ruleset; admin bypass for the one-person push flow)

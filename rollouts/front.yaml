@@ -1,0 +1,241 @@
+# Scenario 019: a release that rolls itself back on the canary's error rate.
+#
+# front is the canary of scenario 018 with the person taken out. A Rollout
+# replaces the Deployment: it gives the new version 10% of the requests, asks
+# Prometheus for that version's error rate, and either goes on or puts the
+# weight back to 0.
+#
+# Needs gateway/gateway.yaml (scenario 018), rollouts/controller.yaml and
+# rollouts/prometheus.yaml. Release a version with scripts/measure-canary.sh.
+#
+# Four configs, one per release:
+#   front-v1       what runs first
+#   front-v2       a good release
+#   front-flaky    three requests in ten answer 500
+#   front-broken   / answers 500 and /healthz answers 200, so the pod stays
+#                  Ready: the failure only clients see (scenario 018)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: front-v1
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        add_header X-Config-Version "v1" always;
+        location = /healthz { return 200 "ok\n"; }
+        location / { root /usr/share/nginx/html; index index.html; }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: front-v2
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        add_header X-Config-Version "v2" always;
+        location = /healthz { return 200 "ok\n"; }
+        location / { root /usr/share/nginx/html; index index.html; }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: front-broken
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        add_header X-Config-Version "broken" always;
+        location = /healthz { return 200 "ok\n"; }
+        location / { return 500; }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: front-flaky
+data:
+  default.conf: |
+    split_clients "${request_id}" $fail { 30% 1; * 0; }
+    server {
+        listen 8080;
+        add_header X-Config-Version "flaky" always;
+        location = /healthz { return 200 "ok\n"; }
+        location / {
+            if ($fail) { return 500; }
+            root /usr/share/nginx/html; index index.html;
+        }
+    }
+---
+# Two Services with the same selector. The controller adds the pod hash of the
+# running version to one and of the new version to the other.
+apiVersion: v1
+kind: Service
+metadata:
+  name: front-stable
+spec:
+  selector:
+    app: front
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: front-canary
+spec:
+  selector:
+    app: front
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: front
+spec:
+  parentRefs:
+    - name: web
+  hostnames: ["front.lab"]
+  rules:
+    # The Rollout writes both weights. The filters are here for the metrics:
+    # without one, Envoy Gateway puts both Services in one Envoy cluster and
+    # counts them together, and nobody can tell whose 500 it was. With them,
+    # each Service has its own counters (.../rule/0/backend/0 and backend/1).
+    # Both need one: with a filter only on the canary, the cluster changed name
+    # every time the weight left 0, and requests in flight got a 500 from Envoy.
+    - backendRefs:
+        - name: front-stable
+          port: 80
+          weight: 100
+          filters:
+            - type: RequestHeaderModifier
+              requestHeaderModifier:
+                set:
+                  - name: x-track
+                    value: stable
+        - name: front-canary
+          port: 80
+          weight: 0
+          filters:
+            - type: RequestHeaderModifier
+              requestHeaderModifier:
+                set:
+                  - name: x-track
+                    value: canary
+---
+# The question asked of Prometheus: of the requests the canary answered in the
+# last 30 s, what share was a 5xx?
+#
+# With no requests there is no answer, and no answer must not read as good:
+#   the canary was never called    the query returns nothing: an error, and
+#                                  the fifth in a row aborts the release
+#   requests stopped halfway       0 divided by 0 is NaN: neither condition is
+#                                  true, the run is Inconclusive, and the
+#                                  Rollout stops and waits for a person
+# A query that turns "no data" into 0 promotes a broken version that nobody
+# called. It was measured: scenario 019.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-error-rate
+spec:
+  metrics:
+    - name: error-rate
+      initialDelay: 20s             # let the first requests and scrapes arrive
+      interval: 10s
+      count: 5
+      failureLimit: 1               # one bad answer is tolerated, two are not
+      successCondition: "!isNaN(result[0]) && result[0] < 0.05"
+      failureCondition: "!isNaN(result[0]) && result[0] >= 0.05"
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            (
+              sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name="httproute/default/front/rule/0/backend/1",envoy_response_code_class="5"}[30s]))
+              or vector(0)
+            )
+            /
+            sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name="httproute/default/front/rule/0/backend/1"}[30s]))
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: front
+  labels:
+    app: front
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: front
+  strategy:
+    canary:
+      stableService: front-stable
+      canaryService: front-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: front
+            namespace: default
+      steps:
+        - setWeight: 10
+        - analysis: { templates: [{ templateName: canary-error-rate }] }
+        - setWeight: 50
+        - analysis: { templates: [{ templateName: canary-error-rate }] }
+  template:
+    metadata:
+      labels:
+        app: front
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: ghcr.io/renan-amorim-costa/k8s-reliability-lab-web:1.30.6-patch1@sha256:791657bd9ded8e25d95604eb4a3f05073314608fb6b739698322840432d1e40e
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-conf
+          configMap:
+            name: front-v1

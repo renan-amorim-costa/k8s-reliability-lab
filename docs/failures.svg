@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 770" width="1000" height="770" role="img" aria-labelledby="t d" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t">Four failures, and what stopped them</title>
+<desc id="d">Four looping scenes. A broken new version gets 10% of the traffic, answers with errors, and Argo Rollouts takes its traffic back to zero in 30 seconds. Someone cuts three pods to one by hand and Argo CD restores them in 3.3 seconds. A new pod fails its health check and never gets a request. A message that always fails is set aside after four tries and the queue moves on.</desc>
+<style>
+@keyframes k1{0%{opacity:1}16%{opacity:1}17.2%{opacity:0}100%{opacity:0}}
+.k1{animation:k1 12s linear 0s infinite}
+@keyframes k2{0%{opacity:0}17.2%{opacity:0}18.4%{opacity:1}30%{opacity:1}31.2%{opacity:0}100%{opacity:0}}
+.k2{animation:k2 12s linear 0s infinite}
+@keyframes k3{0%{opacity:0}31.2%{opacity:0}32.4%{opacity:1}50%{opacity:1}51.2%{opacity:0}100%{opacity:0}}
+.k3{animation:k3 12s linear 0s infinite}
+@keyframes k4{0%{opacity:0}51.2%{opacity:0}52.4%{opacity:1}98.8%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k4{animation:k4 12s linear 0s infinite}
+@keyframes k5{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k5{animation:k5 1.6s linear -0s infinite}
+@keyframes k6{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k6{animation:k6 1.6s linear -0.4s infinite}
+@keyframes k7{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k7{animation:k7 1.6s linear -0.8s infinite}
+@keyframes k8{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k8{animation:k8 1.6s linear -1.2s infinite}
+@keyframes k9{0%{opacity:0}17%{opacity:0}18.5%{opacity:1}30%{opacity:1}31.5%{opacity:0}100%{opacity:0}}
+.k9{animation:k9 12s linear 0s infinite}
+@keyframes k10{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,42px);opacity:0}}
+.k10{animation:k10 1.6s linear -0s infinite}
+@keyframes k11{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,42px);opacity:0}}
+.k11{animation:k11 1.6s linear -0.8s infinite}
+@keyframes k12{0%{opacity:0}30%{opacity:0}31.5%{opacity:1}50%{opacity:1}51.5%{opacity:0}100%{opacity:0}}
+.k12{animation:k12 12s linear 0s infinite}
+@keyframes k13{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,42px);opacity:0}}
+.k13{animation:k13 1.6s linear -0s infinite}
+@keyframes k14{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,42px);opacity:0}}
+.k14{animation:k14 1.6s linear -0.8s infinite}
+@keyframes k15{0%{opacity:0}14%{opacity:0}15.5%{opacity:1}31%{opacity:1}32.5%{opacity:0}100%{opacity:0}}
+.k15{animation:k15 12s linear 0s infinite}
+@keyframes k16{0%{opacity:0}30%{opacity:0}31.5%{opacity:1}58%{opacity:1}59.5%{opacity:0}100%{opacity:0}}
+.k16{animation:k16 12s linear 0s infinite}
+@keyframes k17{0%{opacity:0}58%{opacity:0}59.5%{opacity:1}98.5%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k17{animation:k17 12s linear 0s infinite}
+@keyframes k18{0%{opacity:1}20%{opacity:1}21.2%{opacity:0}100%{opacity:0}}
+.k18{animation:k18 12s linear 0s infinite}
+@keyframes k19{0%{opacity:0}21.2%{opacity:0}22.4%{opacity:1}44%{opacity:1}45.2%{opacity:0}100%{opacity:0}}
+.k19{animation:k19 12s linear 0s infinite}
+@keyframes k20{0%{opacity:0}45.2%{opacity:0}46.4%{opacity:1}98.8%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k20{animation:k20 12s linear 0s infinite}
+@keyframes k21{0%{opacity:0}45%{opacity:0}46.5%{opacity:1}62%{opacity:1}63.5%{opacity:0}100%{opacity:0}}
+.k21{animation:k21 12s linear 0s infinite}
+@keyframes k22{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(62px,0px);opacity:0}}
+.k22{animation:k22 1.4s linear -0s infinite}
+@keyframes k23{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(62px,0px);opacity:0}}
+.k23{animation:k23 1.4s linear -0.7s infinite}
+@keyframes k24{0%{opacity:1}22%{opacity:1}24%{opacity:0}55%{opacity:0}58%{opacity:1}100%{opacity:1}}
+.k24{animation:k24 12s linear 0s infinite}
+@keyframes k25{0%{opacity:1}22%{opacity:1}24%{opacity:0}58%{opacity:0}61%{opacity:1}100%{opacity:1}}
+.k25{animation:k25 12s linear 0s infinite}
+@keyframes k26{0%{opacity:1}16%{opacity:1}17.2%{opacity:0}100%{opacity:0}}
+.k26{animation:k26 12s linear 0s infinite}
+@keyframes k27{0%{opacity:0}17.2%{opacity:0}18.4%{opacity:1}34%{opacity:1}35.2%{opacity:0}100%{opacity:0}}
+.k27{animation:k27 12s linear 0s infinite}
+@keyframes k28{0%{opacity:0}35.2%{opacity:0}36.4%{opacity:1}56%{opacity:1}57.2%{opacity:0}100%{opacity:0}}
+.k28{animation:k28 12s linear 0s infinite}
+@keyframes k29{0%{opacity:0}57.2%{opacity:0}58.4%{opacity:1}98.8%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k29{animation:k29 12s linear 0s infinite}
+@keyframes k30{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k30{animation:k30 1.6s linear -0s infinite}
+@keyframes k31{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k31{animation:k31 1.6s linear -0.4s infinite}
+@keyframes k32{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k32{animation:k32 1.6s linear -0.8s infinite}
+@keyframes k33{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(168px,-42px);opacity:0}}
+.k33{animation:k33 1.6s linear -1.2s infinite}
+@keyframes k34{0%{opacity:0}15%{opacity:0}16.5%{opacity:1}35%{opacity:1}36.5%{opacity:0}100%{opacity:0}}
+.k34{animation:k34 12s linear 0s infinite}
+@keyframes k35{0%{opacity:0}34%{opacity:0}35.5%{opacity:1}98.5%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k35{animation:k35 12s linear 0s infinite}
+@keyframes k36{0%{opacity:0}35%{opacity:0}36.5%{opacity:1}98.5%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k36{animation:k36 12s linear 0s infinite}
+@keyframes k37{0%{opacity:1}12%{opacity:1}13.2%{opacity:0}100%{opacity:0}}
+.k37{animation:k37 12s linear 0s infinite}
+@keyframes k38{0%{opacity:0}13.2%{opacity:0}14.4%{opacity:1}56%{opacity:1}57.2%{opacity:0}100%{opacity:0}}
+.k38{animation:k38 12s linear 0s infinite}
+@keyframes k39{0%{opacity:0}57.2%{opacity:0}58.4%{opacity:1}98.8%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.k39{animation:k39 12s linear 0s infinite}
+@keyframes k40{0%{opacity:1}100%{opacity:1}}
+.k40{animation:k40 12s linear 0s infinite}
+@keyframes k41{0%{transform:translate(0px,0px)}12%{transform:translate(0px,0px)}17%{transform:translate(118px,0px)}18%{transform:translate(118px,0px)}22%{transform:translate(0px,0px)}23%{transform:translate(0px,0px)}28%{transform:translate(118px,0px)}29%{transform:translate(118px,0px)}33%{transform:translate(0px,0px)}34%{transform:translate(0px,0px)}39%{transform:translate(118px,0px)}40%{transform:translate(118px,0px)}44%{transform:translate(0px,0px)}45%{transform:translate(0px,0px)}50%{transform:translate(118px,0px)}51%{transform:translate(118px,0px)}54%{transform:translate(118px,0px)}60%{transform:translate(150px,82px)}96%{transform:translate(150px,82px);opacity:1}98%{transform:translate(150px,82px);opacity:0}98.1%{transform:translate(0px,0px);opacity:0}100%{transform:translate(0px,0px);opacity:1}}
+.k41{animation:k41 12s ease-in-out 0s infinite}
+@keyframes k42{0%{opacity:0}62%{opacity:0}63.5%{opacity:1}98%{opacity:1}99.5%{opacity:0}100%{opacity:0}}
+.k42{animation:k42 12s linear 0s infinite}
+@keyframes k43{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(94px,0px);opacity:0}}
+.k43{animation:k43 1.4s linear -0s infinite}
+@keyframes k44{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(94px,0px);opacity:0}}
+.k44{animation:k44 1.4s linear -0.7s infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.mv{display:none}}
+</style>
+<rect width="1000" height="770" rx="18" fill="#0f1623"/>
+<text x="24" y="50" font-size="32" fill="#f2f5fa" font-weight="800" text-anchor="start">Four failures, and what stopped them</text>
+<text x="24" y="80" font-size="18" fill="#a9b7cc" font-weight="400" text-anchor="start">Caused on purpose and measured. In each one, the system acted before a person did.</text>
+<rect x="24" y="104" width="468" height="300" rx="14" fill="#151f30" stroke="#33435c"/><path d="M38 104H478" stroke="#3fb950" stroke-width="5" stroke-linecap="round"/>
+<text x="46" y="144" font-size="22" fill="#f2f5fa" font-weight="700" text-anchor="start">A new version is broken</text>
+<path d="M46 356H470" stroke="#33435c"/>
+<text x="46" y="385" font-size="17" fill="#a9b7cc">Stopped by <tspan fill="#3fb950" font-weight="700">Argo Rollouts</tspan></text>
+<text x="470" y="385" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">30 s, 5 times out of 5</text>
+<text x="46" y="176" font-size="18" fill="#a9b7cc" font-weight="600" text-anchor="start" class="k1" opacity="0">users are on the current version</text>
+<text x="46" y="176" font-size="18" fill="#d2a8ff" font-weight="600" text-anchor="start" class="k2" opacity="0">the new version gets 10% of the traffic</text>
+<text x="46" y="176" font-size="18" fill="#ff7b72" font-weight="600" text-anchor="start" class="k3" opacity="0">it answers with errors</text>
+<text x="46" y="176" font-size="18" fill="#3fb950" font-weight="600" text-anchor="start" class="k4" opacity="1">its traffic goes back to 0</text>
+<path d="M156 264L324 222" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<path d="M156 264L324 306" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<g>
+<g class="mv k5"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k6"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k7"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k8"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+</g>
+<g class="k9">
+<g class="mv k10"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k11"><circle cx="156" cy="264" r="6.5" fill="#d2a8ff"/></g>
+</g>
+<g class="k12">
+<g class="mv k13"><circle cx="156" cy="264" r="6.5" fill="#ff7b72"/></g>
+<g class="mv k14"><circle cx="156" cy="264" r="6.5" fill="#ff7b72"/></g>
+</g>
+<g><rect x="46" y="236" width="110" height="56" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="101.0" y="270.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">Gateway</text>
+</g>
+<g><rect x="324" y="196" width="146" height="52" rx="10" fill="#0f1623" stroke="#3fb950" stroke-width="2.2"/>
+<text x="397.0" y="228.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">current</text>
+</g>
+<g class="k15"><rect x="324" y="280" width="146" height="52" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="397.0" y="312.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">new</text>
+</g>
+<g class="k16" opacity="1"><rect x="324" y="280" width="146" height="52" rx="10" fill="#0f1623" stroke="#ff7b72" stroke-width="2.2"/>
+<text x="397.0" y="312.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">new: error 500</text>
+</g>
+<g class="k17" opacity="0"><rect x="324" y="280" width="146" height="52" rx="10" fill="#0f1623" stroke="#33435c" stroke-width="2.2" stroke-dasharray="6 5"/>
+<text x="397" y="312" font-size="17" fill="#a9b7cc" font-weight="600" text-anchor="middle">no traffic</text>
+</g>
+<rect x="508" y="104" width="468" height="300" rx="14" fill="#151f30" stroke="#33435c"/><path d="M522 104H962" stroke="#f0883e" stroke-width="5" stroke-linecap="round"/>
+<text x="530" y="144" font-size="22" fill="#f2f5fa" font-weight="700" text-anchor="start">Someone changes the cluster by hand</text>
+<path d="M530 356H954" stroke="#33435c"/>
+<text x="530" y="385" font-size="17" fill="#a9b7cc">Stopped by <tspan fill="#f0883e" font-weight="700">Argo CD</tspan></text>
+<text x="954" y="385" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">3.3 s</text>
+<text x="530" y="176" font-size="18" fill="#a9b7cc" font-weight="600" text-anchor="start" class="k18" opacity="0">3 pods, as written in Git</text>
+<text x="530" y="176" font-size="18" fill="#ff7b72" font-weight="600" text-anchor="start" class="k19" opacity="0">a manual command cuts it to 1</text>
+<text x="530" y="176" font-size="18" fill="#f0883e" font-weight="600" text-anchor="start" class="k20" opacity="1">Argo CD puts back what Git says</text>
+<g><rect x="530" y="236" width="92" height="56" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="2.2"/>
+<text x="576.0" y="270.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">Git: 3</text>
+</g>
+<path d="M622 264L688 264" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<g class="k21">
+<g class="mv k22"><circle cx="622" cy="264" r="6.5" fill="#f0883e"/></g>
+<g class="mv k23"><circle cx="622" cy="264" r="6.5" fill="#f0883e"/></g>
+</g>
+<rect x="692" y="230" width="80" height="68" rx="10" fill="none" stroke="#33435c" stroke-width="2" stroke-dasharray="6 5"/>
+<g><rect x="692" y="230" width="80" height="68" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="732.0" y="270.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">pod</text>
+</g>
+<rect x="782" y="230" width="80" height="68" rx="10" fill="none" stroke="#33435c" stroke-width="2" stroke-dasharray="6 5"/>
+<g class="k24"><rect x="782" y="230" width="80" height="68" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="822.0" y="270.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">pod</text>
+</g>
+<rect x="872" y="230" width="80" height="68" rx="10" fill="none" stroke="#33435c" stroke-width="2" stroke-dasharray="6 5"/>
+<g class="k25"><rect x="872" y="230" width="80" height="68" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="912.0" y="270.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">pod</text>
+</g>
+<rect x="24" y="424" width="468" height="300" rx="14" fill="#151f30" stroke="#33435c"/><path d="M38 424H478" stroke="#58a6ff" stroke-width="5" stroke-linecap="round"/>
+<text x="46" y="464" font-size="22" fill="#f2f5fa" font-weight="700" text-anchor="start">A new version starts, but cannot serve</text>
+<path d="M46 676H470" stroke="#33435c"/>
+<text x="46" y="705" font-size="17" fill="#a9b7cc">Stopped by <tspan fill="#58a6ff" font-weight="700">the health check</tspan></text>
+<text x="470" y="705" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">it got no traffic</text>
+<text x="46" y="496" font-size="18" fill="#a9b7cc" font-weight="600" text-anchor="start" class="k26" opacity="0">users are on the current version</text>
+<text x="46" y="496" font-size="18" fill="#58a6ff" font-weight="600" text-anchor="start" class="k27" opacity="0">a new pod starts</text>
+<text x="46" y="496" font-size="18" fill="#ff7b72" font-weight="600" text-anchor="start" class="k28" opacity="0">its health check fails</text>
+<text x="46" y="496" font-size="18" fill="#3fb950" font-weight="600" text-anchor="start" class="k29" opacity="1">it gets no traffic, so users notice nothing</text>
+<path d="M156 584L324 542" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<path d="M156 584L324 626" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<g>
+<g class="mv k30"><circle cx="156" cy="584" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k31"><circle cx="156" cy="584" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k32"><circle cx="156" cy="584" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k33"><circle cx="156" cy="584" r="6.5" fill="#d2a8ff"/></g>
+</g>
+<g><rect x="46" y="556" width="110" height="56" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="101.0" y="590.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">Service</text>
+</g>
+<g><rect x="324" y="516" width="146" height="52" rx="10" fill="#0f1623" stroke="#3fb950" stroke-width="2.2"/>
+<text x="397.0" y="548.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">current pods</text>
+</g>
+<g class="k34" opacity="0"><rect x="324" y="600" width="146" height="52" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="397.0" y="632.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">new pod</text>
+</g>
+<g class="k35" opacity="1"><rect x="324" y="600" width="146" height="52" rx="10" fill="#0f1623" stroke="#ff7b72" stroke-width="2.2"/>
+<text x="397.0" y="632.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">not ready</text>
+</g>
+<g class="k36"><path d="M232 596l18 18m0 -18l-18 18" stroke="#ff7b72" stroke-width="4" stroke-linecap="round"/></g>
+<rect x="508" y="424" width="468" height="300" rx="14" fill="#151f30" stroke="#33435c"/><path d="M522 424H962" stroke="#d2a8ff" stroke-width="5" stroke-linecap="round"/>
+<text x="530" y="464" font-size="22" fill="#f2f5fa" font-weight="700" text-anchor="start">One message can never succeed</text>
+<path d="M530 676H954" stroke="#33435c"/>
+<text x="530" y="705" font-size="17" fill="#a9b7cc">Stopped by <tspan fill="#d2a8ff" font-weight="700">a dead-letter queue</tspan></text>
+<text x="954" y="705" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">set aside after 4 tries</text>
+<text x="530" y="496" font-size="18" fill="#a9b7cc" font-weight="600" text-anchor="start" class="k37" opacity="0">orders wait in a queue</text>
+<text x="530" y="496" font-size="18" fill="#ff7b72" font-weight="600" text-anchor="start" class="k38" opacity="0">one of them fails, again and again</text>
+<text x="530" y="496" font-size="18" fill="#3fb950" font-weight="600" text-anchor="start" class="k39" opacity="1">it is set aside and the queue moves on</text>
+<g><rect x="530" y="524" width="180" height="52" rx="10" fill="#0f1623" stroke="#d2a8ff" stroke-width="2.2"/>
+</g>
+<g><rect x="814" y="524" width="140" height="52" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="2.2"/>
+<text x="884.0" y="556.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">consumer</text>
+</g>
+<g><rect x="814" y="608" width="140" height="48" rx="10" fill="#0f1623" stroke="#ff7b72" stroke-width="2.2"/>
+<text x="884.0" y="638.0" font-size="17" fill="#f2f5fa" font-weight="600" text-anchor="middle">set aside</text>
+</g>
+<path d="M710 550L814 550" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<path d="M884 576L884 608" stroke="#33435c" stroke-width="2" stroke-dasharray="5 6" fill="none"/>
+<rect x="544" y="538" width="20" height="24" rx="4" fill="#d2a8ff"/>
+<rect x="572" y="538" width="20" height="24" rx="4" fill="#d2a8ff"/>
+<rect x="600" y="538" width="20" height="24" rx="4" fill="#d2a8ff"/>
+<rect x="628" y="538" width="20" height="24" rx="4" fill="#d2a8ff"/>
+<g class="poison k41" transform="translate(150 82)"><rect x="674" y="538" width="20" height="24" rx="4" fill="#ff7b72"/></g>
+<g class="k42">
+<g class="mv k43"><circle cx="714" cy="550" r="6.5" fill="#d2a8ff"/></g>
+<g class="mv k44"><circle cx="714" cy="550" r="6.5" fill="#d2a8ff"/></g>
+</g>
+<text x="24" y="752" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">Simplified and sped up. The times on the cards are the measured ones.</text>
+</svg>

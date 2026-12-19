@@ -145,18 +145,34 @@ The rule this lab follows from here on: **the oracle is the artifact, never the
 command.** A number is recorded only with the method that produced it and the
 conditions it holds under.
 
-## What is deliberately still open
+## The stages after that
 
-- **No readiness probe.** A container is marked Ready as soon as its process
-  starts, so every recovery number here measures *started*, not *serving*. All
-  of them are optimistic by construction, and are labelled as such in
-  `scenarios/`.
-- No Ingress, so nothing is reachable from outside the cluster yet.
-- No ConfigMap or Secret, so configuration still lives in the manifest.
-- No GitOps controller, so drift is undone by hand rather than by
-  reconciliation.
-- Documentation is still written by hand; generating the scenario tables and
-  failing CI when they drift is the next piece of work.
+From stage 5 on, each stage is one or more scenarios, and the question, the
+method and the numbers are in the scenario's own file.
 
-Each of these is a stage with a question of its own, and each will be recorded
-here the same way.
+| Stage | The question | Scenarios |
+|---|---|---|
+| Health contract | does a release that cannot serve get traffic? | [003](../scenarios/003-bad-release-blocked-by-readiness.md) |
+| GitOps | does a change made by hand survive, and how does a bad commit leave? | [004](../scenarios/004-manual-drift-undone-by-argocd.md), [005](../scenarios/005-bad-commit-reverted-in-git.md) |
+| Messaging | does one bad message block the queue? | [006](../scenarios/006-poison-message-dead-lettered.md) |
+| Pipeline | what does a green build prove? | [007](../scenarios/007-image-gate-blocked-the-upstream-image.md) to [011](../scenarios/011-code-gate-flags-the-pipeline-itself.md), [016](../scenarios/016-ci-injects-the-failure.md) |
+| Config and secrets | does a change reach the process, and who can read the value? | [012](../scenarios/012-config-change-never-reached-nginx.md), [014](../scenarios/014-secret-stored-in-plain-text.md), [015](../scenarios/015-secret-through-gitops.md) |
+| Zero downtime | is it zero at the client? | [013](../scenarios/013-rolling-update-drops-requests.md) |
+| Storage | which confirmed writes survive? | [017](../scenarios/017-the-data-outlives-the-pod.md) |
+| Traffic and progressive delivery | can a release stop itself? | [018](../scenarios/018-a-canary-takes-its-share-of-the-failures.md), [019](../scenarios/019-a-broken-canary-rolls-itself-back.md) |
+
+The trap of the first stages came back in almost all of them, in other clothes:
+Ready that meant "the probe passed", a pipeline that was green on a broken
+release, a check that could never fail, and a query that read "no data" as
+"no errors".
+
+## What was left out on purpose
+
+- **A webhook from GitHub to Argo CD.** It would cut the wait for a revert, but
+  needs Argo CD reachable from the internet. A refresh asked for by hand does
+  the same in seconds.
+- **A managed cluster.** It costs money per hour, and the behaviour studied
+  here is the same on kind.
+- **HTTPS at the Gateway, latency as a release criterion, several Gateway
+  replicas.** Not built and not measured. Each scenario ends with its own list
+  of what it does not cover.

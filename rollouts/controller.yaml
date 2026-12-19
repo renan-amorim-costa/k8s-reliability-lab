@@ -1,0 +1,49 @@
+# Scenario 019: what the Argo Rollouts controller needs on top of its release
+# manifest - the Gateway API plugin and the right to change one route.
+#
+# Install the controller first (pinned release, checksum checked):
+#   gh release download v1.11.0 -R argoproj/argo-rollouts -p install.yaml
+#   sha256sum install.yaml   # 8ba1b15e22b4d1a38b12893af295fa803a925ac456aac8dda97f7149fdddcffc
+#   kubectl create namespace argo-rollouts
+#   kubectl apply --server-side -n argo-rollouts -f install.yaml
+#   kubectl apply -f rollouts/controller.yaml
+#   kubectl -n argo-rollouts rollout restart deploy/argo-rollouts   # reads the plugin list at start
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argo-rollouts-config        # the controller looks for this exact name
+  namespace: argo-rollouts
+data:
+  # Downloaded from GitHub when the controller starts. The controller refuses
+  # a file whose checksum is not this one.
+  trafficRouterPlugins: |-
+    - name: argoproj-labs/gatewayAPI
+      location: https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/download/v0.18.0/gatewayapi-plugin-linux-amd64
+      sha256: b18ffefd53416f3c630d655e938fdf5b5b38bbf724326e20a124556bb134720d
+---
+# The plugin's own example binds a ClusterRole with every verb on every
+# resource. Moving the weight of one route needs this much and no more.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: argo-rollouts-front-route
+  namespace: default
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    resourceNames: ["front"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argo-rollouts-front-route
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: argo-rollouts-front-route
+subjects:
+  - kind: ServiceAccount
+    name: argo-rollouts
+    namespace: argo-rollouts

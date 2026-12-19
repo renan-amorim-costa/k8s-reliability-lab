@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 884" width="1200" height="884" role="img" aria-labelledby="t d" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t">Architecture of k8s-reliability-lab</title>
+<desc id="d">A change goes from Git through CI gates and a smoke test; Argo CD applies it to a three-node kind cluster. A client reaches the pods through a Gateway, which splits traffic between a stable version and a canary. Prometheus reads the canary's error rate and Argo Rollouts moves the weight or puts it back to zero.</desc>
+<defs>
+<marker id="a-git" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0883e"/></marker>
+<marker id="a-sre" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fb950"/></marker>
+<marker id="a-k8s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker>
+<marker id="a-user" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d2a8ff"/></marker>
+</defs>
+<rect width="1200" height="884" rx="18" fill="#0f1623"/>
+<rect x="24" y="24" width="300" height="476" rx="14" fill="#151f30" stroke="#33435c"/>
+<text x="44" y="56" font-size="17" fill="#f0883e" font-weight="700" text-anchor="start">GIT AND CI</text>
+<rect x="44" y="76" width="260" height="82" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="58" y="104" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Commit or pull request</text>
+<text x="58" y="127" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">every change starts here</text>
+<rect x="44" y="188" width="260" height="82" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="58" y="216" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Security gates</text>
+<text x="58" y="239" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">secrets, manifests, code, image</text>
+<rect x="44" y="300" width="260" height="82" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="58" y="328" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Smoke test</text>
+<text x="58" y="351" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">a release on a real cluster</text>
+<rect x="44" y="412" width="260" height="72" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="58" y="440" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">main</text>
+<text x="58" y="463" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">what should be running</text>
+<path d="M174 158V186" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<path d="M174 382V410" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<text x="186" y="178" font-size="15" fill="#f0883e" font-weight="600" text-anchor="start">starts both checks</text>
+<text x="174" y="290" font-size="15" fill="#f0883e" font-weight="600" text-anchor="middle">+  at the same time</text>
+<text x="186" y="402" font-size="15" fill="#f0883e" font-weight="600" text-anchor="start">if both pass</text>
+<rect x="400" y="24" width="776" height="616" rx="14" fill="#151f30" stroke="#33435c"/>
+<text x="420" y="56" font-size="17" fill="#58a6ff" font-weight="700" text-anchor="start">KUBERNETES CLUSTER  ·  3 nodes, Secrets encrypted at rest</text>
+<rect x="424" y="76" width="216" height="92" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="438" y="104" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Argo CD</text>
+<text x="438" y="127" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">applies main and</text>
+<text x="438" y="148" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">undoes manual changes</text>
+<rect x="696" y="76" width="212" height="92" rx="10" fill="#0f1623" stroke="#f0883e" stroke-width="1.8"/>
+<text x="710" y="104" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Sealed Secrets</text>
+<text x="710" y="127" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">secrets in Git only</text>
+<text x="710" y="148" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">as ciphertext</text>
+<rect x="948" y="76" width="208" height="92" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="1.8"/>
+<text x="962" y="104" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">PostgreSQL</text>
+<text x="962" y="127" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">volume and backup,</text>
+<text x="962" y="148" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">tested by killing it</text>
+<path d="M304 448H362V122H420" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<text x="352" y="290" font-size="15.5" fill="#f0883e" font-weight="600" text-anchor="middle" transform="rotate(-90 352 290)">pulls new commits</text>
+<rect x="424" y="232" width="216" height="92" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="1.8"/>
+<text x="438" y="260" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">web</text>
+<text x="438" y="283" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">3 pods behind a</text>
+<text x="438" y="304" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">health contract</text>
+<path d="M532 168V228" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<path d="M802 168V278H644" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<text x="544" y="204" font-size="15" fill="#f0883e" font-weight="600" text-anchor="start">applies the manifests</text>
+<text x="664" y="266" font-size="15" fill="#f0883e" font-weight="600" text-anchor="start">gives the password</text>
+<rect x="44" y="540" width="260" height="100" rx="10" fill="#0f1623" stroke="#d2a8ff" stroke-width="1.8"/>
+<text x="58" y="568" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Client</text>
+<text x="58" y="591" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">sends real requests and</text>
+<text x="58" y="612" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">counts every one that fails</text>
+<rect x="424" y="484" width="216" height="112" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="1.8"/>
+<text x="438" y="512" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Gateway (Envoy)</text>
+<text x="438" y="535" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">splits traffic by</text>
+<text x="438" y="556" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">weight, not by</text>
+<text x="438" y="577" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">number of pods</text>
+<path d="M304 560H420" fill="none" stroke="#d2a8ff" stroke-width="2.4" marker-end="url(#a-user)"/>
+<path d="M532 484V328" fill="none" stroke="#d2a8ff" stroke-width="2.4" marker-end="url(#a-user)"/>
+<text x="310" y="550" font-size="15" fill="#d2a8ff" font-weight="600" text-anchor="start">requests</text>
+<text x="522" y="412" font-size="15" fill="#d2a8ff" font-weight="600" text-anchor="end">requests</text>
+<rect x="728" y="404" width="180" height="74" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="1.8"/>
+<text x="742" y="432" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">stable</text>
+<text x="742" y="455" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">the current version</text>
+<rect x="728" y="508" width="180" height="74" rx="10" fill="#0f1623" stroke="#58a6ff" stroke-width="1.8"/>
+<text x="742" y="536" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">canary</text>
+<text x="742" y="559" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">the new version</text>
+<path d="M640 516C684 516 680 441 724 441" fill="none" stroke="#d2a8ff" stroke-width="2.4" marker-end="url(#a-user)"/>
+<path d="M640 545H724" fill="none" stroke="#d2a8ff" stroke-width="2.4" marker-end="url(#a-user)"/>
+<text x="650" y="458" font-size="15" fill="#d2a8ff" font-weight="600" text-anchor="start">90%</text>
+<text x="664" y="536" font-size="15" fill="#d2a8ff" font-weight="600" text-anchor="start">10%</text>
+<rect x="960" y="508" width="196" height="74" rx="10" fill="#0f1623" stroke="#3fb950" stroke-width="1.8"/>
+<text x="974" y="536" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Prometheus</text>
+<text x="974" y="559" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">collects every 5 s</text>
+<rect x="960" y="310" width="196" height="112" rx="10" fill="#0f1623" stroke="#3fb950" stroke-width="1.8"/>
+<text x="974" y="338" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Argo Rollouts</text>
+<text x="974" y="361" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">error rate fine: go on</text>
+<text x="974" y="382" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">error rate high:</text>
+<text x="974" y="403" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">weight back to 0</text>
+<path d="M582 596V616H1058V586" fill="none" stroke="#3fb950" stroke-width="2.4" marker-end="url(#a-sre)"/>
+<path d="M1058 508V426" fill="none" stroke="#3fb950" stroke-width="2.4" marker-end="url(#a-sre)"/>
+<text x="728" y="608" font-size="15" fill="#3fb950" font-weight="600" text-anchor="start">request counts, one per version</text>
+<text x="1048" y="472" font-size="15" fill="#3fb950" font-weight="600" text-anchor="end">canary error rate</text>
+<path d="M960 366H582V480" fill="none" stroke="#3fb950" stroke-width="2.4" marker-end="url(#a-sre)" stroke-dasharray="7 6"/>
+<text x="690" y="356" font-size="15" fill="#3fb950" font-weight="600" text-anchor="start">sets the weight: 10, 50, 100, or 0</text>
+<rect x="24" y="748" width="1152" height="112" rx="14" fill="#151f30" stroke="#33435c"/>
+<text x="44" y="780" font-size="17" fill="#a9b7cc" font-weight="700" text-anchor="start">BESIDE THE CLUSTER</text>
+<rect x="24" y="664" width="1152" height="60" rx="14" fill="#151f30" stroke="#33435c"/>
+<path d="M44 694H82" fill="none" stroke="#f0883e" stroke-width="2.4" marker-end="url(#a-git)"/>
+<text x="94" y="700" font-size="16" fill="#f0883e" font-weight="700" text-anchor="start">Change</text>
+<text x="156" y="700" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">from Git to the cluster</text>
+<path d="M398 694H436" fill="none" stroke="#d2a8ff" stroke-width="2.4" marker-end="url(#a-user)"/>
+<text x="448" y="700" font-size="16" fill="#d2a8ff" font-weight="700" text-anchor="start">Traffic</text>
+<text x="502" y="700" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">what users send</text>
+<path d="M696 694H734" fill="none" stroke="#3fb950" stroke-width="2.4" marker-end="url(#a-sre)"/>
+<text x="746" y="700" font-size="16" fill="#3fb950" font-weight="700" text-anchor="start">Decision</text>
+<text x="816" y="700" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">measures, then goes on or rolls back</text>
+<text x="44" y="812" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">RabbitMQ</text>
+<text x="44" y="836" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">a message that can never succeed, and where it goes</text>
+<text x="620" y="812" font-size="18" fill="#f2f5fa" font-weight="700" text-anchor="start">Jenkins</text>
+<text x="620" y="836" font-size="15.5" fill="#a9b7cc" font-weight="400" text-anchor="start">the same gates, with the controller itself as code</text>
+<circle cx="44" cy="76" r="14" fill="#f0883e"/>
+<text x="44" y="82" font-size="16" fill="#0f1623" font-weight="800" text-anchor="middle">1</text>
+<circle cx="424" cy="76" r="14" fill="#f0883e"/>
+<text x="424" y="82" font-size="16" fill="#0f1623" font-weight="800" text-anchor="middle">2</text>
+<circle cx="44" cy="540" r="14" fill="#d2a8ff"/>
+<text x="44" y="546" font-size="16" fill="#0f1623" font-weight="800" text-anchor="middle">3</text>
+<circle cx="960" cy="508" r="14" fill="#3fb950"/>
+<text x="960" y="514" font-size="16" fill="#0f1623" font-weight="800" text-anchor="middle">4</text>
+<circle cx="960" cy="310" r="14" fill="#3fb950"/>
+<text x="960" y="316" font-size="16" fill="#0f1623" font-weight="800" text-anchor="middle">5</text>
+</svg>
