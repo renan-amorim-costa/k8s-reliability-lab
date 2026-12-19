@@ -197,7 +197,7 @@
 <text x="530" y="464" font-size="22" fill="#f2f5fa" font-weight="700" text-anchor="start">One message can never succeed</text>
 <path d="M530 676H954" stroke="#33435c"/>
 <text x="530" y="705" font-size="17" fill="#a9b7cc">Stopped by <tspan fill="#d2a8ff" font-weight="700">a dead-letter queue</tspan></text>
-<text x="954" y="705" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">set aside after 4 tries</text>
+<text x="954" y="705" font-size="17" fill="#f2f5fa" font-weight="700" text-anchor="end">after 4 tries</text>
 <text x="530" y="496" font-size="18" fill="#a9b7cc" font-weight="600" text-anchor="start" class="k37" opacity="0">orders wait in a queue</text>
 <text x="530" y="496" font-size="18" fill="#ff7b72" font-weight="600" text-anchor="start" class="k38" opacity="0">one of them fails, again and again</text>
 <text x="530" y="496" font-size="18" fill="#3fb950" font-weight="600" text-anchor="start" class="k39" opacity="1">it is set aside and the queue moves on</text>
