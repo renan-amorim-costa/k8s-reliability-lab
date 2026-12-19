@@ -1,6 +1,7 @@
 // Reads queue depth from the management HTTP API - the check you would wire
 // into an alert. Exits 2 when a threshold is crossed, so a scheduler or a
-// pipeline can act on the exit code.
+// pipeline can act on the exit code. Exits 1 when it could not check: the API
+// is away, or the queues do not exist or have no counts yet.
 // Usage: node queue-depth.js [maxReady] [maxDlq]
 const maxReady = Number(process.argv[2] || 100);
 const maxDlq = Number(process.argv[3] || 0);
@@ -12,8 +13,13 @@ const auth = 'Basic ' + Buffer.from(process.env.RABBIT_AUTH || 'guest:guest').to
   if (!res.ok) throw new Error(`management API answered ${res.status}`);
   const queues = await res.json();
   let breach = false;
-  for (const q of queues.filter((x) => x.name.startsWith('orders.'))) {
-    const ready = q.messages_ready ?? 0;
+  const watched = queues.filter((x) => x.name.startsWith('orders.'));
+  // Nothing to look at is not the same as nothing wrong (scenario 019).
+  if (watched.length === 0) throw new Error('no orders.* queue found: nothing was checked');
+  for (const q of watched) {
+    // A new queue has no counts for its first seconds: that is unknown, not 0.
+    if (q.messages_ready === undefined) throw new Error(`no counts for ${q.name} yet: nothing was checked`);
+    const ready = q.messages_ready;
     const unacked = q.messages_unacknowledged ?? 0;
     const limit = q.name.endsWith('.dlq') ? maxDlq : maxReady;
     const bad = ready > limit;
